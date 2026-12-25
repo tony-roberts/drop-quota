@@ -27,6 +27,8 @@ class StockTracker
 	// Put into a deposit box since the bank was last read
 	private final Map<Integer, Integer> pendingDeposits = new HashMap<>();
 	private boolean depositBoxWasOpen;
+	// An item was used straight on a deposit box, but has not left the inventory yet
+	private boolean usedOnDepositBox;
 	// The inventory at the end of the last tick, or null when there was none
 	private Map<Integer, Integer> lastInventory;
 
@@ -77,6 +79,12 @@ class StockTracker
 		countGroupStorage = count;
 	}
 
+	/** Whether the last thing the player did was to use an item on a deposit box, which does not open it. */
+	void setUsedOnDepositBox(boolean used)
+	{
+		usedOnDepositBox = used;
+	}
+
 	/**
 	 * Call once per game tick, after all of that tick's changes. Notices items
 	 * going into a deposit box.
@@ -87,7 +95,7 @@ class StockTracker
 	{
 		boolean changed = false;
 		// Items can still leave the inventory in the tick that the box closes
-		if (lastInventory != null && (depositBoxOpen || depositBoxWasOpen))
+		if (lastInventory != null && (depositBoxOpen || depositBoxWasOpen || usedOnDepositBox))
 		{
 			for (Map.Entry<Integer, Integer> before : lastInventory.entrySet())
 			{
@@ -99,6 +107,10 @@ class StockTracker
 				}
 			}
 		}
+		if (changed)
+		{
+			usedOnDepositBox = false;
+		}
 		depositBoxWasOpen = depositBoxOpen;
 		lastInventory = inventory;
 		return changed;
@@ -108,6 +120,7 @@ class StockTracker
 	void leaveWorld()
 	{
 		depositBoxWasOpen = false;
+		usedOnDepositBox = false;
 	}
 
 	/** Counts from an earlier session, which only cover the items that were tracked then. */
@@ -168,6 +181,7 @@ class StockTracker
 		wholeGroupStorage = false;
 		pendingDeposits.clear();
 		depositBoxWasOpen = false;
+		usedOnDepositBox = false;
 		lastInventory = null;
 	}
 

@@ -161,6 +161,37 @@ public class StockTrackerTest
 	}
 
 	@Test
+	public void itemUsedOnADepositBoxKeepsTheTotal()
+	{
+		stock.setInventory(items(GRIMY, 28));
+		stock.onTick(false);
+		stock.setUsedOnDepositBox(true);
+		// Still walking to it, or choosing how many
+		assertFalse(stock.onTick(false));
+		stock.setInventory(items(GRIMY, 27));
+		assertTrue(stock.onTick(false));
+		assertEquals(28, stock.owned(GRIMY));
+
+		// Dropped afterwards, so really gone
+		stock.setInventory(items(GRIMY, 26));
+		stock.onTick(false);
+		assertEquals(27, stock.owned(GRIMY));
+	}
+
+	@Test
+	public void doingSomethingElseOnTheWayToADepositBoxIsNotADeposit()
+	{
+		stock.setInventory(items(GRIMY, 28));
+		stock.onTick(false);
+		stock.setUsedOnDepositBox(true);
+		stock.onTick(false);
+		stock.setUsedOnDepositBox(false);
+		stock.setInventory(items(GRIMY, 27));
+		stock.onTick(false);
+		assertEquals(27, stock.owned(GRIMY));
+	}
+
+	@Test
 	public void itemsLostBetweenWorldsAreNotDeposits()
 	{
 		stock.setInventory(items(GRIMY, 28));

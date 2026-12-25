@@ -27,6 +27,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WorldViewUnloaded;
@@ -286,7 +287,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
-		if (stock.onTick(isVisible(InterfaceID.BankDepositbox.INVENTORY)))
+		if (stock.onTick(isVisible(InterfaceID.BankDepositbox.UNIVERSE)))
 		{
 			countsChanged();
 		}
@@ -303,6 +304,33 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 				stock.setGroupStorage(saved);
 				countsChanged();
 			}
+		}
+	}
+
+	/** An item can also be used straight on a deposit box, which never opens it. */
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		switch (event.getMenuAction())
+		{
+			case WIDGET_TARGET_ON_GAME_OBJECT:
+				String target = Text.removeTags(event.getMenuTarget()).toLowerCase();
+				stock.setUsedOnDepositBox(target.contains("-> bank deposit"));
+				break;
+			case CC_OP:
+			case CC_OP_LOW_PRIORITY:
+			case WIDGET_CONTINUE:
+			case CANCEL:
+				// Can be the answer to how many to deposit, unless it is something like dropping an item
+				if (event.getParam1() == InterfaceID.Inventory.ITEMS)
+				{
+					stock.setUsedOnDepositBox(false);
+				}
+				break;
+			default:
+				// The player went on to do something else
+				stock.setUsedOnDepositBox(false);
+				break;
 		}
 	}
 
