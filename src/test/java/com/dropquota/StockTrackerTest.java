@@ -1,0 +1,121 @@
+package com.dropquota;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.Test;
+
+public class StockTrackerTest
+{
+	private static final int GRIMY = 207;
+	private static final int GRIMY_NOTED = 208;
+	private static final int CLEAN = 257;
+
+	private final StockTarget ranarr = new StockTarget("Ranarr weed", CLEAN, Set.of(GRIMY, CLEAN), 500, true);
+	private final StockTracker stock = new StockTracker();
+
+	private static int canonical(int itemId)
+	{
+		return itemId == GRIMY_NOTED ? GRIMY : itemId;
+	}
+
+	private static Map<Integer, Integer> items(int... idsAndQuantities)
+	{
+		int[] ids = new int[idsAndQuantities.length / 2];
+		int[] quantities = new int[ids.length];
+		for (int i = 0; i < ids.length; i++)
+		{
+			ids[i] = idsAndQuantities[i * 2];
+			quantities[i] = idsAndQuantities[i * 2 + 1];
+		}
+		return StockTracker.tally(ids, quantities, StockTrackerTest::canonical);
+	}
+
+	@Test
+	public void notedAndUnnotedAreCombined()
+	{
+		stock.setInventory(items(GRIMY_NOTED, 200, GRIMY, 100));
+		assertEquals(300, stock.owned(ranarr));
+	}
+
+	@Test
+	public void grimyAndCleanCountTowardsOneTarget()
+	{
+		stock.setBank(items(GRIMY, 250, CLEAN, 250), 1000);
+		assertEquals(500, stock.owned(ranarr));
+	}
+
+	@Test
+	public void depositingDoesNotChangeTheTotal()
+	{
+		stock.setBank(items(GRIMY, 100), 1000);
+		stock.setInventory(items(GRIMY, 1, GRIMY, 1, GRIMY, 1));
+		assertEquals(103, stock.owned(ranarr));
+
+		stock.setInventory(items());
+		stock.setBank(items(GRIMY, 103), 1000);
+		assertEquals(103, stock.owned(ranarr));
+	}
+
+	@Test
+	public void emptySlotsPlaceholdersAndOtherItemsAreIgnored()
+	{
+		stock.setBank(items(-1, 0, GRIMY, 0, 995, 5000, CLEAN, 7), 1000);
+		assertEquals(7, stock.owned(ranarr));
+	}
+
+	@Test
+	public void unreadBankIsNotTheSameAsAnEmptyBank()
+	{
+		assertFalse(stock.isBankRead(ranarr));
+		stock.setBank(items(), 1000);
+		assertTrue(stock.isBankRead(ranarr));
+		assertEquals(0, stock.owned(ranarr));
+	}
+
+	@Test
+	public void clearingForgetsThePreviousCharacter()
+	{
+		stock.setBank(items(GRIMY, 400), 1000);
+		stock.setInventory(items(GRIMY, 20));
+		stock.clear();
+		assertEquals(0, stock.owned(ranarr));
+		assertFalse(stock.isBankRead(ranarr));
+	}
+
+	@Test
+	public void hugeStacksDoNotOverflow()
+	{
+		stock.setBank(items(GRIMY, Integer.MAX_VALUE), 1000);
+		stock.setInventory(items(CLEAN, Integer.MAX_VALUE));
+		assertEquals(2L * Integer.MAX_VALUE, stock.owned(ranarr));
+	}
+
+	@Test
+	public void savedCountsComeBackAfterARestart()
+	{
+		stock.setBank(items(GRIMY, 100, 995, 5000), 1234);
+		StockSnapshot saved = stock.snapshot(List.of(ranarr));
+		assertFalse(saved.getBank().containsKey(995));
+
+		StockTracker afterRestart = new StockTracker();
+		afterRestart.restore(saved);
+		assertTrue(afterRestart.isBankRead(ranarr));
+		assertEquals(100, afterRestart.owned(ranarr));
+		assertEquals(1234, afterRestart.getBankReadAt());
+	}
+
+	@Test
+	public void targetAddedAfterARestartIsUnknownUntilTheBankOpens()
+	{
+		stock.restore(new StockSnapshot(1234, Map.of(GRIMY, 5, CLEAN, 0), null, null));
+		StockTarget coins = new StockTarget("Coins", 995, Set.of(995), 1000, true);
+		assertFalse(stock.isBankRead(coins));
+		assertFalse(stock.snapshot(List.of(coins)).getBank().containsKey(995));
+		stock.setBank(items(995, 50), 2000);
+		assertTrue(stock.isBankRead(coins));
+	}
+}
