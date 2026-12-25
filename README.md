@@ -50,7 +50,7 @@ Counts only change while the plugin is running. Anything you do on mobile, in an
 ## Settings
 
 - **Marker colour:** the colour of the outlines, and of the counts on loot and in the bank
-- **Show count on loot:** the count under the tile, with item names when several drops on it are needed. The outline stays either way
+- **Show count on loot:** the item name and count under the tile. The outline stays either way
 - **Show count on Take:** the count in the right-click menu
 - **Mark items in bank:** the outline and count on items below their target in your bank and group storage
 - **Count group storage:** whether items in group storage count towards your targets and are marked there
