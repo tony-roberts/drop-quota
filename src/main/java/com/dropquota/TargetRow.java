@@ -31,6 +31,7 @@ class TargetRow extends JPanel
 	private final JLabel name = new JLabel();
 	private final JLabel owned = new JLabel();
 	private final JTextField amount = new JTextField();
+	private final JLabel problem = new JLabel();
 	private final JCheckBox enabled = new JCheckBox();
 	private final ProgressLine progress = new ProgressLine();
 	private final IntConsumer onAmount;
@@ -55,7 +56,7 @@ class TargetRow extends JPanel
 		amount.setCaretColor(Color.WHITE);
 		amount.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		amount.setBorder(BorderFactory.createEmptyBorder(1, 3, 1, 3));
-		amount.setToolTipText("Click to change the target, then press Enter. 10k and 1.5m work too.");
+		amount.setToolTipText("Click to change the target, then press Enter. " + AmountParser.HELP);
 		amount.addActionListener(e -> commit());
 		amount.addKeyListener(new KeyAdapter()
 		{
@@ -114,7 +115,16 @@ class TargetRow extends JPanel
 		buttons.add(enabled);
 		buttons.add(clear);
 		add(buttons, BorderLayout.EAST);
-		add(progress, BorderLayout.SOUTH);
+
+		problem.setFont(FontManager.getRunescapeSmallFont());
+		problem.setForeground(ColorScheme.PROGRESS_ERROR_COLOR);
+		problem.setVisible(false);
+
+		JPanel bottom = new JPanel(new BorderLayout(0, 4));
+		bottom.setOpaque(false);
+		bottom.add(problem, BorderLayout.CENTER);
+		bottom.add(progress, BorderLayout.SOUTH);
+		add(bottom, BorderLayout.SOUTH);
 	}
 
 	void update(StockStatus status)
@@ -151,15 +161,20 @@ class TargetRow extends JPanel
 
 	private void commit()
 	{
-		int newTarget = AmountParser.parse(amount.getText());
-		if (newTarget == 0)
+		String text = amount.getText();
+		String wrong = AmountParser.problem(text);
+		if (wrong != null)
 		{
-			// Not a usable number, so leave the text there to be corrected
+			// Leave the text there to be corrected
+			problem.setText(wrong);
+			problem.setVisible(true);
 			amount.selectAll();
 			return;
 		}
 
+		int newTarget = AmountParser.parse(text);
 		target = newTarget;
+		problem.setVisible(false);
 		onAmount.accept(newTarget);
 		stopEditing();
 	}
@@ -173,6 +188,7 @@ class TargetRow extends JPanel
 	private void showTarget()
 	{
 		amount.setText(String.format("%,d", target));
+		problem.setVisible(false);
 	}
 
 	@Override

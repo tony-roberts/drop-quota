@@ -12,6 +12,7 @@ public class StockTrackerTest
 {
 	private static final int GRIMY = 207;
 	private static final int GRIMY_NOTED = 208;
+	private static final int GRIMY_PLACEHOLDER = 14_000;
 	private static final int CLEAN = 257;
 
 	private final StockTarget ranarr = new StockTarget("Grimy ranarr weed", GRIMY, Set.of(GRIMY), 500, true);
@@ -19,7 +20,7 @@ public class StockTrackerTest
 
 	private static int canonical(int itemId)
 	{
-		return itemId == GRIMY_NOTED ? GRIMY : itemId;
+		return itemId == GRIMY_NOTED || itemId == GRIMY_PLACEHOLDER ? GRIMY : itemId;
 	}
 
 	private static Map<Integer, Integer> items(int... idsAndQuantities)
@@ -31,7 +32,7 @@ public class StockTrackerTest
 			ids[i] = idsAndQuantities[i * 2];
 			quantities[i] = idsAndQuantities[i * 2 + 1];
 		}
-		return StockTracker.tally(ids, quantities, StockTrackerTest::canonical);
+		return StockTracker.tally(ids, quantities, StockTrackerTest::canonical, itemId -> itemId == GRIMY_PLACEHOLDER);
 	}
 
 	@Test
@@ -66,6 +67,15 @@ public class StockTrackerTest
 	{
 		stock.setBank(items(-1, 0, GRIMY, 0, 995, 5000, GRIMY, 7), 1000);
 		assertEquals(7, stock.owned(ranarr));
+	}
+
+	@Test
+	public void withdrawingEverythingDoesNotCountThePlaceholder()
+	{
+		stock.setBank(items(GRIMY, 5), 1000);
+		stock.setBank(items(GRIMY_PLACEHOLDER, 1), 1000);
+		stock.setInventory(items(GRIMY, 5));
+		assertEquals(5, stock.owned(ranarr));
 	}
 
 	@Test
