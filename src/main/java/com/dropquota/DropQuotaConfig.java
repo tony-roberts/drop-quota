@@ -27,7 +27,7 @@ public interface DropQuotaConfig extends Config
 	@ConfigItem(
 		keyName = "showCount",
 		name = "Show count on loot",
-		description = "Writes a count such as 312/500 under the tile",
+		description = "Writes the item name and a count such as 312/500 under the tile",
 		position = 2
 	)
 	default boolean showCount()

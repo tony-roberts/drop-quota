@@ -21,7 +21,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
 import net.runelite.client.util.ColorUtil;
 
-/** Outlines tiles that hold needed loot and writes the count underneath. */
+/** Outlines tiles that hold needed loot and writes the item names and counts underneath. */
 class LootOverlay extends Overlay
 {
 	private static final Stroke BORDER = new BasicStroke(2);
@@ -86,8 +86,7 @@ class LootOverlay extends Overlay
 			int y = (int) bounds.getMaxY() + font.getAscent() + 2;
 			for (StockStatus status : needed)
 			{
-				// With several counts on one tile, say which item each one is for
-				String label = needed.size() == 1 ? status.label() : status.getTarget().getName() + " " + status.label();
+				String label = status.getTarget().getName() + " " + status.label();
 				int x = (int) bounds.getCenterX() - font.stringWidth(label) / 2;
 				OverlayUtil.renderTextLocation(graphics, new Point(x, y), label, color);
 				y += font.getHeight();
