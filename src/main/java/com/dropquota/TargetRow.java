@@ -182,9 +182,14 @@ class TargetRow extends JPanel
 
 	private void showTarget()
 	{
-		amount.setText(String.format("%,d", target));
-		// A text field does not ask for more room by itself
-		count.revalidate();
+		String text = String.format("%,d", target);
+		// Setting the same text again would make it flicker
+		if (!text.equals(amount.getText()))
+		{
+			amount.setText(text);
+			// A text field does not ask for more room by itself
+			count.revalidate();
+		}
 		problem.setVisible(false);
 	}
 
