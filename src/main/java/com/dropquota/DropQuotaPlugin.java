@@ -14,6 +14,7 @@ import net.runelite.api.ItemLayer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
+import net.runelite.api.ScriptID;
 import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.WorldView;
@@ -24,14 +25,18 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.chatbox.ChatboxInput;
@@ -90,6 +95,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	// Everything below is only used on the client thread, except the panel and its button
 	private final StockTracker stock = new StockTracker();
+	private final GroupStorageSession groupSession = new GroupStorageSession();
 	private final TargetStore targets = new TargetStore();
 	private final GroundItemTracker<WorldPoint, ItemLayer> groundItems = new GroundItemTracker<>();
 	private Map<Integer, StockStatus> statuses = Map.of();
@@ -99,6 +105,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	private boolean snapshotChanged;
 	private boolean depositBoxOpen;
 	private boolean depositBoxClosed;
+	private boolean groupStorageSaved;
 	private ChatboxTextInput amountInput;
 
 	private TargetPanel panel;
@@ -179,6 +186,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	{
 		saveSnapshot();
 		stock.clear();
+		forgetGroupSession();
 		targets.replaceAll(List.of());
 
 		account = newAccount;
@@ -206,6 +214,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		// Items can still leave the inventory in the tick that the box closes
 		depositBoxOpen &= !depositBoxClosed;
 		depositBoxClosed = false;
+		followGroupStorage();
 		saveSnapshot();
 	}
 
@@ -228,6 +237,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	/** Works out every status again and passes them to the overlay and the panel. */
 	private void refresh()
 	{
+		stock.setCountGroupStorage(config.countGroupStorage());
 		List<StockStatus> sorted = TargetEvaluator.evaluateSorted(targets.getAll(), stock);
 		statuses = TargetEvaluator.byItemId(sorted);
 
@@ -236,7 +246,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			Player player = client.getLocalPlayer();
 			String name = player == null ? null : player.getName();
-			view = new PanelView(account, name, stock.getBankReadAt(), sorted);
+			view = new PanelView(account, name, stock.getBankReadAt(), isGroupStorageUnread(), sorted);
 		}
 		if (lastView == null || !view.sameAs(lastView))
 		{
@@ -263,6 +273,94 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			stock.setInventory(countItems(event.getItemContainer()));
 			refresh();
 		}
+		else if (event.getContainerId() == InventoryID.INV_GROUP_TEMP)
+		{
+			Map<Integer, Integer> contents = countItems(event.getItemContainer());
+			// Nothing can also mean that it has not been filled in yet
+			if (!contents.isEmpty())
+			{
+				showGroupStorage(contents);
+			}
+		}
+	}
+
+	@Subscribe
+	public void onScriptPostFired(ScriptPostFired event)
+	{
+		// The game has drawn group storage, so it is filled in by now, even if it is empty
+		if (event.getScriptId() == ScriptID.GROUP_IRONMAN_STORAGE_BUILD && isGroupStorageOpen())
+		{
+			ItemContainer container = client.getItemContainer(InventoryID.INV_GROUP_TEMP);
+			if (container != null)
+			{
+				showGroupStorage(countItems(container));
+			}
+		}
+	}
+
+	private void showGroupStorage(Map<Integer, Integer> contents)
+	{
+		if (groupSession.show(contents, isGroupStorageOpen()))
+		{
+			setGroupStorage(contents);
+		}
+	}
+
+	private void setGroupStorage(Map<Integer, Integer> contents)
+	{
+		stock.setGroupStorage(contents);
+		snapshotChanged = true;
+		refresh();
+	}
+
+	private void followGroupStorage()
+	{
+		if (groupSession.isActive())
+		{
+			Widget message = client.getWidget(InterfaceID.LoadingIconModal.TEXT);
+			boolean saving = groupStorageSaved || message != null && !message.isHidden() && isSaveMessage(message);
+			Map<Integer, Integer> saved = groupSession.onTick(isGroupStorageOpen(), saving);
+			if (saved != null)
+			{
+				setGroupStorage(saved);
+			}
+		}
+		groupStorageSaved = false;
+	}
+
+	private void forgetGroupSession()
+	{
+		groupSession.reset();
+		groupStorageSaved = false;
+	}
+
+	private boolean isGroupStorageOpen()
+	{
+		Widget items = client.getWidget(InterfaceID.SharedBank.ITEMS);
+		return items != null && !items.isHidden();
+	}
+
+	/** The game uses the same message box for "Loading..." and "Saving...". */
+	private static boolean isSaveMessage(Widget message)
+	{
+		return message.getText() != null && message.getText().toLowerCase().contains("saving");
+	}
+
+	/** Whether a group ironman still has to open group storage for some target. */
+	private boolean isGroupStorageUnread()
+	{
+		// 4 to 6 are the kinds of group ironman
+		return config.countGroupStorage() && client.getVarbitValue(VarbitID.IRONMAN) >= 4
+			&& !targets.getAll().stream().allMatch(stock::isGroupStorageRead);
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (DropQuotaConfig.GROUP.equals(event.getGroup()) && DropQuotaConfig.COUNT_GROUP_STORAGE.equals(event.getKey()))
+		{
+			clientThread.invokeLater(this::refresh);
+		}
 	}
 
 	@Subscribe
@@ -282,6 +380,12 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			depositBoxClosed = true;
 		}
+		else if (event.getGroupId() == InterfaceID.LOADING_ICON_MODAL)
+		{
+			// It can come and go between two game ticks
+			Widget message = client.getWidget(InterfaceID.LoadingIconModal.TEXT);
+			groupStorageSaved |= message != null && isSaveMessage(message);
+		}
 	}
 
 	@Subscribe
@@ -295,7 +399,13 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		else if (event.getGameState() == GameState.LOGIN_SCREEN)
 		{
 			depositBoxOpen = false;
+			forgetGroupSession();
 			refresh();
+		}
+		else if (event.getGameState() == GameState.HOPPING)
+		{
+			// Anything that was not saved is gone
+			forgetGroupSession();
 		}
 	}
 
@@ -380,7 +490,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		}
 
 		if (account == null
-			|| event.getActionParam1() != InterfaceID.Bankmain.ITEMS
+			|| event.getActionParam1() != InterfaceID.Bankmain.ITEMS && event.getActionParam1() != InterfaceID.SharedBank.ITEMS
 			|| !"Examine".equals(event.getOption()))
 		{
 			return;

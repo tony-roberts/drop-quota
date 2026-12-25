@@ -12,7 +12,7 @@ public class PanelViewTest
 
 	private static PanelView view(StockTarget target, long owned, StockState state)
 	{
-		return new PanelView("account", "Name", 5, List.of(new StockStatus(target, owned, state)));
+		return new PanelView("account", "Name", 5, false, List.of(new StockStatus(target, owned, state)));
 	}
 
 	@Test

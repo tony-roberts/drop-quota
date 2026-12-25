@@ -17,6 +17,9 @@ class StockTracker
 	private Map<Integer, Integer> inventory = Map.of();
 	private boolean wholeBank;
 	private long bankReadAt;
+	private Map<Integer, Integer> groupStorage = Map.of();
+	private boolean wholeGroupStorage;
+	private boolean countGroupStorage;
 	// Put into a deposit box since the bank was last read
 	private final Map<Integer, Integer> pendingDeposits = new HashMap<>();
 	// The inventory at the end of the last tick, or null when there was none
@@ -52,12 +55,28 @@ class StockTracker
 		pendingDeposits.clear();
 	}
 
-	/** Saved counts from an earlier session. The bank part only covers tracked items. */
+	/** Everything in group storage, as it was last saved. */
+	void setGroupStorage(Map<Integer, Integer> counts)
+	{
+		groupStorage = counts;
+		wholeGroupStorage = true;
+	}
+
+	/** Whether group storage is part of the total. */
+	void setCountGroupStorage(boolean count)
+	{
+		countGroupStorage = count;
+	}
+
+	/** Saved counts from an earlier session. The bank and group storage only cover tracked items. */
 	void restore(StockSnapshot snapshot)
 	{
 		bank = new HashMap<>(snapshot.getBank());
 		wholeBank = false;
 		bankReadAt = snapshot.getBankReadAt();
+		// Missing in data saved before group storage was counted
+		groupStorage = snapshot.getGroupStorage() == null ? Map.of() : new HashMap<>(snapshot.getGroupStorage());
+		wholeGroupStorage = false;
 		pendingDeposits.clear();
 		if (snapshot.getPendingDeposits() != null)
 		{
@@ -69,6 +88,7 @@ class StockTracker
 	{
 		// Sorted, so that unchanged counts always produce the same saved text
 		Map<Integer, Integer> counts = new TreeMap<>();
+		Map<Integer, Integer> group = new TreeMap<>();
 		Map<Integer, Integer> deposits = new TreeMap<>();
 		for (StockTarget target : targets)
 		{
@@ -79,6 +99,13 @@ class StockTracker
 					counts.put(itemId, bank.getOrDefault(itemId, 0));
 				}
 			}
+			if (isGroupStorageRead(target))
+			{
+				for (int itemId : target.getItemIds())
+				{
+					group.put(itemId, groupStorage.getOrDefault(itemId, 0));
+				}
+			}
 			for (int itemId : target.getItemIds())
 			{
 				if (pendingDeposits.containsKey(itemId))
@@ -87,7 +114,7 @@ class StockTracker
 				}
 			}
 		}
-		return new StockSnapshot(bankReadAt, counts, deposits);
+		return new StockSnapshot(bankReadAt, counts, group, deposits);
 	}
 
 	void setInventory(Map<Integer, Integer> counts)
@@ -102,6 +129,8 @@ class StockTracker
 		inventory = Map.of();
 		wholeBank = false;
 		bankReadAt = 0;
+		groupStorage = Map.of();
+		wholeGroupStorage = false;
 		pendingDeposits.clear();
 		lastInventory = null;
 	}
@@ -138,6 +167,12 @@ class StockTracker
 		return wholeBank || bank.keySet().containsAll(target.getItemIds());
 	}
 
+	/** Whether the group storage count for this target is known, now or from an earlier session. */
+	boolean isGroupStorageRead(StockTarget target)
+	{
+		return wholeGroupStorage || groupStorage.keySet().containsAll(target.getItemIds());
+	}
+
 	/** When the bank was last seen, in epoch milliseconds, or 0 if never. */
 	long getBankReadAt()
 	{
@@ -146,7 +181,8 @@ class StockTracker
 
 	long owned(StockTarget target)
 	{
-		return count(bank, target) + count(inventory, target) + count(pendingDeposits, target);
+		long own = count(bank, target) + count(inventory, target) + count(pendingDeposits, target);
+		return countGroupStorage ? own + count(groupStorage, target) : own;
 	}
 
 	private static long count(Map<Integer, Integer> source, StockTarget target)

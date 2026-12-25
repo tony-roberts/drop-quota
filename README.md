@@ -2,7 +2,7 @@
 
 A RuneLite plugin that marks loot you are running low on, and goes quiet once you have enough.
 
-Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are marked with an outlined tile and a count like `312/500`, and the item is outlined in your bank too. When you reach the target the marker disappears, and it comes back by itself if you use some up.
+Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are marked with an outlined tile and a count like `312/500`, and the item is outlined in your bank and group storage too. When you reach the target the marker disappears, and it comes back by itself if you use some up.
 
 It is made with ironmen in mind, but works on any account.
 
@@ -29,8 +29,11 @@ Only your own drops, your group's drops and items that spawn in the world are ma
 - Your bank, as of the last time you opened it
 - Your inventory, including noted items
 - Items put from your inventory into a deposit box since you last opened your bank
+- Group storage, if you are a group ironman, as of the last time you opened it. You can turn this off in the settings
 
-Not counted: anything you are wearing, anything inside something you carry, such as a rune pouch, herb sack or looting bag, and storage outside your normal bank slots, such as potion storage, the seed vault and group storage.
+Not counted: anything you are wearing, anything inside something you carry, such as a rune pouch, herb sack or looting bag, and storage outside your normal bank slots, such as potion storage and the seed vault.
+
+Moving items in or out of group storage changes your count once the game has saved it. What your teammates add or take shows up the next time you open it.
 
 Grimy and clean herbs are separate items, and so is each potion dose and jewellery charge. Monsters drop grimy herbs, so set a target for the grimy one to have those drops marked.
 
@@ -41,7 +44,8 @@ Counts only change while the plugin is running. Anything you do on mobile, in an
 - **Marker colour:** the colour of the outlines, and of the counts on loot and in the bank
 - **Show count on loot:** the count under the tile, with item names when several drops on it are needed. The outline stays either way
 - **Show count on Take:** the count in the right-click menu
-- **Mark items in bank:** the outline and count on bank items below their target
+- **Mark items in bank:** the outline and count on items below their target in your bank and group storage
+- **Count group storage:** whether items in group storage count towards your targets
 
 ## Privacy
 

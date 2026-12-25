@@ -5,9 +5,12 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 
-@ConfigGroup("dropquota")
+@ConfigGroup(DropQuotaConfig.GROUP)
 public interface DropQuotaConfig extends Config
 {
+	String GROUP = "dropquota";
+	String COUNT_GROUP_STORAGE = "countGroupStorage";
+
 	@ConfigItem(
 		keyName = "markerColor",
 		name = "Marker colour",
@@ -44,10 +47,21 @@ public interface DropQuotaConfig extends Config
 	@ConfigItem(
 		keyName = "showInBank",
 		name = "Mark items in bank",
-		description = "Outlines bank items that are below their target, with the count",
+		description = "Outlines items below their target in your bank and group storage, with the count",
 		position = 4
 	)
 	default boolean showInBank()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = COUNT_GROUP_STORAGE,
+		name = "Count group storage",
+		description = "For group ironmen: items in group storage count towards your targets",
+		position = 5
+	)
+	default boolean countGroupStorage()
 	{
 		return true;
 	}

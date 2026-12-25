@@ -14,7 +14,7 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.OverlayUtil;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 
-/** Outlines items in the open bank that are below their target, with the count underneath. */
+/** Outlines items in the open bank or group storage that are below their target, with the count underneath. */
 class BankOverlay extends WidgetItemOverlay
 {
 	// Bank slots are 48 pixels apart. Slightly more still leaves a gap to most neighbours.
@@ -30,14 +30,18 @@ class BankOverlay extends WidgetItemOverlay
 		this.plugin = plugin;
 		this.config = config;
 		this.itemManager = itemManager;
-		// Not showOnBank(), which includes group storage. That is not counted.
-		drawAfterLayer(InterfaceID.Bankmain.ITEMS);
+		showOnBank();
 	}
 
 	@Override
 	public void renderItemOverlay(Graphics2D graphics, int itemId, WidgetItem widgetItem)
 	{
 		if (!config.showInBank() || plugin.getStatuses().isEmpty())
+		{
+			return;
+		}
+
+		if (widgetItem.getWidget().getId() == InterfaceID.SharedBank.ITEMS && !config.countGroupStorage())
 		{
 			return;
 		}
