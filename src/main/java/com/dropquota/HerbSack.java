@@ -53,6 +53,8 @@ class HerbSack
 	private Map<Integer, Integer> checking;
 	private Move move;
 	private int moveTicks;
+	// Herbs clicked for another reason during the move, such as to clean or drop them
+	private final Map<Integer, Integer> otherClicks = new HashMap<>();
 
 	/** Whether this is a herb that the sack can hold. */
 	static boolean holds(int itemId)
@@ -130,15 +132,29 @@ class HerbSack
 	/** Herbs are about to go into the sack. */
 	void expectFill()
 	{
-		move = Move.IN;
-		moveTicks = MOVE_TICKS;
+		startMove(Move.IN);
 	}
 
 	/** Herbs are about to come out of the sack, into the inventory or the open bank. */
 	void expectEmpty()
 	{
-		move = Move.OUT;
+		startMove(Move.OUT);
+	}
+
+	private void startMove(Move direction)
+	{
+		move = direction;
 		moveTicks = MOVE_TICKS;
+		otherClicks.clear();
+	}
+
+	/** The player cleans, drops or picks up a herb, which has nothing to do with the sack. */
+	void onOtherClick(int itemId)
+	{
+		if (isMoving() && holds(itemId))
+		{
+			otherClicks.merge(itemId, 1, Integer::sum);
+		}
 	}
 
 	boolean isMoving()
@@ -178,7 +194,10 @@ class HerbSack
 		gained.forEach((itemId, amount) ->
 		{
 			// Ignore changes that go the other way, such as a herb picked up during a "Fill"
-			if (holds(itemId) && (move == Move.IN ? amount < 0 : amount > 0))
+			boolean rightWay = move == Move.IN ? amount < 0 : amount > 0;
+			// A full sack takes nothing, so a herb or two leaving can be from cleaning or dropping them
+			boolean explained = Math.abs(amount) <= otherClicks.getOrDefault(itemId, 0);
+			if (holds(itemId) && rightWay && !explained)
 			{
 				moved.put(itemId, -amount);
 			}
@@ -197,6 +216,7 @@ class HerbSack
 	{
 		move = null;
 		moveTicks = 0;
+		otherClicks.clear();
 	}
 
 	/** The sack is certainly empty now. */

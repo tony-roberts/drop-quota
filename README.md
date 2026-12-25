@@ -30,7 +30,7 @@ Your own drops, your group's drops and items that spawn in the world are marked.
 - Your inventory, including noted items
 - Your rune pouch, normal or divine
 - Your herb sack, normal or silklined. Use **Check** on it once, so the plugin knows what is inside
-- Items put from your inventory into a deposit box since you last opened your bank
+- Items put into a deposit box since you last opened your bank, including runes and herbs emptied from your rune pouch and herb sack
 - Group storage, if you are a group ironman, as of the last time you opened it. You can turn this off in the settings
 
 Not counted:

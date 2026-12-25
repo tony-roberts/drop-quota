@@ -42,6 +42,7 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -388,8 +389,9 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			case CC_OP_LOW_PRIORITY:
 			case WIDGET_CONTINUE:
 			case CANCEL:
-				// Can be the answer to how many to deposit, unless it is something like dropping an item
-				if (event.getParam1() == InterfaceID.Inventory.ITEMS)
+				// Can be the answer to how many to deposit, unless it is something like dropping an item or teleporting
+				if (event.getParam1() == InterfaceID.Inventory.ITEMS
+					|| WidgetUtil.componentToInterface(event.getParam1()) == InterfaceID.MAGIC_SPELLBOOK)
 				{
 					stock.setUsedOnDepositBox(false);
 				}
@@ -403,12 +405,23 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private void noticeHerbSack(MenuOptionClicked event)
 	{
+		String option = Text.removeTags(event.getMenuOption());
+		if (event.getMenuAction() == MenuAction.GROUND_ITEM_THIRD_OPTION)
+		{
+			// "Take", where the id is the item
+			stock.getHerbSack().onOtherClick(itemManager.canonicalize(event.getId()));
+			return;
+		}
+		if (option.equals("Clean") || option.equals("Drop"))
+		{
+			stock.getHerbSack().onOtherClick(event.getItemId());
+			return;
+		}
 		if (!HERB_SACKS.contains(event.getItemId()))
 		{
 			return;
 		}
 
-		String option = Text.removeTags(event.getMenuOption());
 		if (option.equals("Fill"))
 		{
 			stock.getHerbSack().expectFill();
