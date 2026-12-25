@@ -15,6 +15,7 @@ class GroupStorageSession
 	// Null while group storage is not being used
 	private Map<Integer, Integer> shown;
 	private boolean opening;
+	private boolean saveSeen;
 	private int ticksClosed;
 
 	/**
@@ -36,16 +37,21 @@ class GroupStorageSession
 		return opening;
 	}
 
+	/** Call when the game says that it is saving. */
+	void saving()
+	{
+		saveSeen = isActive();
+	}
+
 	/**
 	 * Call once per game tick, after all of that tick's changes.
 	 *
 	 * @return the contents that were just saved, or null when nothing was
 	 */
-	Map<Integer, Integer> onTick(boolean open, boolean saving)
+	Map<Integer, Integer> onTick(boolean open)
 	{
-		opening = false;
-		Map<Integer, Integer> saved = saving ? shown : null;
-		if (open || saving)
+		Map<Integer, Integer> saved = saveSeen ? shown : null;
+		if (open || saveSeen)
 		{
 			ticksClosed = 0;
 		}
@@ -54,6 +60,8 @@ class GroupStorageSession
 			// Closed without saving, so the changes are gone
 			reset();
 		}
+		opening = false;
+		saveSeen = false;
 		return saved;
 	}
 
@@ -66,6 +74,7 @@ class GroupStorageSession
 	{
 		shown = null;
 		opening = false;
+		saveSeen = false;
 		ticksClosed = 0;
 	}
 }

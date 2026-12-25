@@ -1,55 +1,21 @@
 package com.dropquota;
 
-import java.util.Set;
+import com.google.gson.annotations.SerializedName;
+import lombok.Value;
 
-/**
- * One stock goal. itemIds holds the items that count towards it, which is
- * only the primary one for now: grimy and clean herbs have separate targets.
- * Saved as JSON, so renaming a field would lose saved targets.
- */
+/** How many of one item the player wants. Saved as JSON, so the serialized names must not change. */
+@Value
 class StockTarget
 {
-	private final String name;
-	private final int primaryItemId;
-	private final Set<Integer> itemIds;
-	private final int target;
-
-	StockTarget(String name, int primaryItemId, Set<Integer> itemIds, int target)
-	{
-		this.name = name;
-		this.primaryItemId = primaryItemId;
-		this.itemIds = itemIds;
-		this.target = target;
-	}
-
-	String getName()
-	{
-		return name;
-	}
-
-	int getPrimaryItemId()
-	{
-		return primaryItemId;
-	}
-
-	Set<Integer> getItemIds()
-	{
-		return itemIds;
-	}
-
-	int getTarget()
-	{
-		return target;
-	}
-
-	StockTarget withTarget(int newTarget)
-	{
-		return new StockTarget(name, primaryItemId, itemIds, newTarget);
-	}
+	String name;
+	@SerializedName("primaryItemId")
+	int itemId;
+	@SerializedName("target")
+	int amount;
 
 	/** Saved data can be damaged or edited by hand, so check it before use. */
 	boolean isValid()
 	{
-		return name != null && itemIds != null && !itemIds.isEmpty() && !itemIds.contains(null) && target > 0;
+		return name != null && itemId > 0 && amount > 0;
 	}
 }

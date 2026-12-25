@@ -19,6 +19,7 @@ import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
+import net.runelite.client.util.ColorUtil;
 
 /** Outlines tiles that hold needed loot and writes the count underneath. */
 class LootOverlay extends Overlay
@@ -75,8 +76,7 @@ class LootOverlay extends Overlay
 		}
 
 		Color color = config.markerColor();
-		Color fill = new Color(color.getRed(), color.getGreen(), color.getBlue(), FILL_ALPHA);
-		OverlayUtil.renderPolygon(graphics, tile, color, fill, BORDER);
+		OverlayUtil.renderPolygon(graphics, tile, color, ColorUtil.colorWithAlpha(color, FILL_ALPHA), BORDER);
 
 		if (config.showCount())
 		{
