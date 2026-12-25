@@ -34,6 +34,7 @@ class TargetPanel extends PluginPanel
 
 	private final JLabel statusLine = new JLabel();
 	private final JLabel unknownHint = new JLabel("? = open your bank to count it");
+	private final JLabel sackHint = new JLabel("Check your herb sack to count it too");
 	private final JLabel groupHint = new JLabel("Open group storage to count it too");
 	private final JButton addButton = new JButton("Add item");
 	private final JLabel emptyHint = new JLabel("<html><center>No targets yet.<br>Add an item here, or<br>right-click one<br>in your bank.</center></html>");
@@ -69,8 +70,9 @@ class TargetPanel extends PluginPanel
 		JPanel hints = new JPanel(new BorderLayout(0, 4));
 		hints.setOpaque(false);
 		hints.add(unknownHint, BorderLayout.NORTH);
+		hints.add(sackHint, BorderLayout.CENTER);
 		hints.add(groupHint, BorderLayout.SOUTH);
-		for (JLabel label : List.of(unknownHint, groupHint))
+		for (JLabel label : List.of(unknownHint, sackHint, groupHint))
 		{
 			label.setFont(FontManager.getRunescapeSmallFont());
 			label.setForeground(ColorScheme.PROGRESS_INPROGRESS_COLOR);
@@ -156,6 +158,7 @@ class TargetPanel extends PluginPanel
 	{
 		addButton.setEnabled(view.getAccount() != null);
 		unknownHint.setVisible(view.hasUnknown());
+		sackHint.setVisible(view.isHerbSackUnchecked());
 		groupHint.setVisible(view.isGroupStorageUnread());
 		clearAll.setVisible(!view.getStatuses().isEmpty());
 		showStatusLine();

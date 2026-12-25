@@ -16,6 +16,10 @@ import net.runelite.api.Item;
 class StockTracker
 {
 	private Map<Integer, Integer> inventory = Map.of();
+	private Map<Integer, Integer> runePouch = Map.of();
+	private boolean countRunePouch;
+	private final HerbSack herbSack = new HerbSack();
+	private boolean countHerbSack;
 	// The whole bank once it has been opened, and only the tracked items before that
 	private Map<Integer, Integer> bank = Map.of();
 	private boolean wholeBank;
@@ -29,8 +33,11 @@ class StockTracker
 	private boolean depositBoxWasOpen;
 	// An item was used straight on a deposit box, but has not left the inventory yet
 	private boolean usedOnDepositBox;
-	// The inventory at the end of the last tick, or null when there was none
+	// The inventory and rune pouch at the end of the last tick, or null when there was none
 	private Map<Integer, Integer> lastInventory;
+	private Map<Integer, Integer> lastRunePouch;
+	// The same for the bank, or null when it cannot be compared with what is in there now
+	private Map<Integer, Integer> lastBank;
 
 	/**
 	 * Adds up item stacks. The canonical function turns noted ids into the
@@ -56,9 +63,35 @@ class StockTracker
 		inventory = counts;
 	}
 
+	/** The game always knows what is in the pouch, so this is never saved. */
+	void setRunePouch(Map<Integer, Integer> counts)
+	{
+		runePouch = counts;
+	}
+
+	HerbSack getHerbSack()
+	{
+		return herbSack;
+	}
+
+	/** Everything in the herb sack went into the bank, or into a deposit box. */
+	void emptyHerbSack(boolean intoDepositBox)
+	{
+		if (intoDepositBox)
+		{
+			herbSack.getCounts().forEach((herb, count) -> pendingDeposits.merge(herb, count, Integer::sum));
+		}
+		herbSack.clear();
+	}
+
 	/** The whole bank, as seen while it is open. */
 	void setBank(Map<Integer, Integer> counts, long readAt)
 	{
+		if (!wholeBank || !pendingDeposits.isEmpty())
+		{
+			// The difference would include more than what moved just now
+			lastBank = null;
+		}
 		bank = counts;
 		wholeBank = true;
 		bankReadAt = readAt;
@@ -79,6 +112,18 @@ class StockTracker
 		countGroupStorage = count;
 	}
 
+	/** Whether the rune pouch is part of the total. */
+	void setCountRunePouch(boolean count)
+	{
+		countRunePouch = count;
+	}
+
+	/** Whether the herb sack is part of the total. */
+	void setCountHerbSack(boolean count)
+	{
+		countHerbSack = count;
+	}
+
 	/** Whether the last thing the player did was to use an item on a deposit box, which does not open it. */
 	void setUsedOnDepositBox(boolean used)
 	{
@@ -86,34 +131,70 @@ class StockTracker
 	}
 
 	/**
-	 * Call once per game tick, after all of that tick's changes. Notices items
-	 * going into a deposit box.
+	 * Call once per game tick, after all of that tick's changes. Notices herbs
+	 * moving in or out of the herb sack and items going into a deposit box.
 	 *
 	 * @return whether any count changed
 	 */
 	boolean onTick(boolean depositBoxOpen)
 	{
-		boolean changed = false;
-		// Items can still leave the inventory in the tick that the box closes
-		if (lastInventory != null && (depositBoxOpen || depositBoxWasOpen || usedOnDepositBox))
+		boolean sackChanged = herbSack.finishCheck();
+		boolean deposited = false;
+		if (lastInventory != null)
 		{
-			for (Map.Entry<Integer, Integer> before : lastInventory.entrySet())
+			Map<Integer, Integer> intoSack = Map.of();
+			if (herbSack.isMoving())
 			{
-				int gone = before.getValue() - inventory.getOrDefault(before.getKey(), 0);
-				if (gone > 0)
-				{
-					pendingDeposits.merge(before.getKey(), gone, Integer::sum);
-					changed = true;
-				}
+				intoSack = herbSack.move(gainedThisTick());
+				sackChanged |= !intoSack.isEmpty();
+			}
+			// Items can still leave the inventory in the tick that the box closes
+			if (depositBoxOpen || depositBoxWasOpen || usedOnDepositBox)
+			{
+				deposited = addDeposits(intoSack);
 			}
 		}
-		if (changed)
+		if (deposited)
 		{
 			usedOnDepositBox = false;
 		}
 		depositBoxWasOpen = depositBoxOpen;
 		lastInventory = inventory;
-		return changed;
+		lastRunePouch = runePouch;
+		lastBank = wholeBank ? bank : null;
+		return sackChanged || deposited;
+	}
+
+	/** How many of each item the inventory and the bank gained together since the last tick. */
+	private Map<Integer, Integer> gainedThisTick()
+	{
+		Map<Integer, Integer> gained = new HashMap<>();
+		addDifference(gained, lastInventory, inventory);
+		if (lastBank != null)
+		{
+			addDifference(gained, lastBank, bank);
+		}
+		return gained;
+	}
+
+	private static void addDifference(Map<Integer, Integer> total, Map<Integer, Integer> before, Map<Integer, Integer> after)
+	{
+		after.forEach((itemId, count) -> total.merge(itemId, count, Integer::sum));
+		before.forEach((itemId, count) -> total.merge(itemId, -count, Integer::sum));
+	}
+
+	/**
+	 * Whatever the player no longer carries went into the deposit box. Items that
+	 * only moved into the rune pouch or herb sack are still carried.
+	 */
+	private boolean addDeposits(Map<Integer, Integer> intoSack)
+	{
+		Map<Integer, Integer> gained = new HashMap<>(intoSack);
+		addDifference(gained, lastInventory, inventory);
+		addDifference(gained, lastRunePouch, runePouch);
+		gained.values().removeIf(count -> count >= 0);
+		gained.forEach((itemId, count) -> pendingDeposits.merge(itemId, -count, Integer::sum));
+		return !gained.isEmpty();
 	}
 
 	/** Call when the player leaves a world, so that nothing lost in between counts as deposited. */
@@ -121,6 +202,7 @@ class StockTracker
 	{
 		depositBoxWasOpen = false;
 		usedOnDepositBox = false;
+		herbSack.stopMove();
 	}
 
 	/** Counts from an earlier session, which only cover the items that were tracked then. */
@@ -131,6 +213,7 @@ class StockTracker
 		bankReadAt = snapshot.getBankReadAt();
 		groupStorage = copy(snapshot.getGroupStorage());
 		pendingDeposits.putAll(copy(snapshot.getPendingDeposits()));
+		herbSack.restore(snapshot.getHerbSack() == null ? null : copy(snapshot.getHerbSack()));
 	}
 
 	/** Saved data can be damaged or edited by hand, so leave out what cannot be used. */
@@ -167,13 +250,16 @@ class StockTracker
 				savedDeposits.put(itemId, pendingDeposits.get(itemId));
 			}
 		}
-		return new StockSnapshot(bankReadAt, savedBank, savedGroupStorage, savedDeposits);
+		return new StockSnapshot(bankReadAt, savedBank, savedGroupStorage, savedDeposits,
+			herbSack.isKnown() ? new TreeMap<>(herbSack.getCounts()) : null);
 	}
 
 	/** Forget everything, so one character's items never count for another. */
 	void clear()
 	{
 		inventory = Map.of();
+		runePouch = Map.of();
+		herbSack.restore(null);
 		bank = Map.of();
 		wholeBank = false;
 		bankReadAt = 0;
@@ -183,6 +269,8 @@ class StockTracker
 		depositBoxWasOpen = false;
 		usedOnDepositBox = false;
 		lastInventory = null;
+		lastRunePouch = null;
+		lastBank = null;
 	}
 
 	/** Whether the bank count for this item is known, now or from an earlier session. */
@@ -206,6 +294,8 @@ class StockTracker
 	long owned(int itemId)
 	{
 		long own = (long) inventory.getOrDefault(itemId, 0) + bank.getOrDefault(itemId, 0) + pendingDeposits.getOrDefault(itemId, 0);
+		own += countRunePouch ? runePouch.getOrDefault(itemId, 0) : 0;
+		own += countHerbSack ? herbSack.getCounts().getOrDefault(itemId, 0) : 0;
 		return countGroupStorage ? own + groupStorage.getOrDefault(itemId, 0) : own;
 	}
 }

@@ -36,6 +36,18 @@ public class SavedDataTest
 	}
 
 	@Test
+	public void herbSackFormatStaysTheSame()
+	{
+		String saved = "{\"bankReadAt\":0,\"bank\":{},\"groupStorage\":{},\"pendingDeposits\":{},\"herbSack\":{\"207\":12}}";
+		StockTracker stock = new StockTracker();
+		stock.setCountHerbSack(true);
+		stock.restore(gson.fromJson(saved, StockSnapshot.class));
+		assertEquals(12, stock.owned(207));
+		assertTrue(stock.getHerbSack().isKnown());
+		assertEquals(saved, gson.toJson(stock.snapshot(List.of())));
+	}
+
+	@Test
 	public void damagedTargetsAreRefused()
 	{
 		assertTrue(gson.fromJson(TARGET, StockTarget.class).isValid());
