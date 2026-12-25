@@ -16,17 +16,24 @@ In the side panel you can change a target by clicking its number, pause it with 
 
 - Your bank, as of the last time you opened it
 - Your inventory, including noted items
-- Your herb sack, as grimy herbs. Use **Check** on it once so the plugin knows what is inside
 - Items put in a deposit box since you last opened your bank
 
 Grimy and clean herbs are separate items, each with its own target. Monsters drop grimy ones, so set a target for the grimy herb to have those drops marked.
 
-Other storage, such as the looting bag, gem bag, seed vault and group storage, is not counted. Items gained or used on mobile are counted the next time you open your bank in RuneLite.
+Not counted: anything you carry items in, such as a herb sack, gem bag, seed box or looting bag, and storage outside your normal bank slots, such as potion storage, the seed vault and group storage.
+
+Each potion dose and jewellery charge is a separate item too, so a target for Prayer potion(4) does not count Prayer potion(3).
+
+## When counts can be out of date
+
+Counts only change while the plugin is running. Anything you do on mobile, in another client or with the plugin turned off is picked up the next time you open your bank in RuneLite.
+
+A `?` instead of a count means the item has not been counted yet, usually because you just added it. Open your bank to count it.
 
 ## Settings
 
 - **Marker colour:** the colour of the outline and count
-- **Show count on loot:** the count under the tile
+- **Show count on loot:** the count under the tile, with item names when several drops on it are needed
 - **Show count on Take:** the count in the right-click menu
 - **Mark items in bank:** the outline and count on bank items below their target
 

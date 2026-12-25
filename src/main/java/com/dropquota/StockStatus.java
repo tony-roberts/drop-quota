@@ -1,11 +1,17 @@
 package com.dropquota;
 
+import java.util.List;
+import java.util.function.ToIntFunction;
+
 /** How one target is doing right now. */
 class StockStatus
 {
 	private final StockTarget target;
 	private final long owned;
 	private final StockState state;
+	// Worked out when first drawn, because overlays ask for them on every frame
+	private String label;
+	private String bankLabel;
 
 	StockStatus(StockTarget target, long owned, StockState state)
 	{
@@ -40,8 +46,23 @@ class StockStatus
 		return (double) owned / target.getTarget();
 	}
 
-	/** The text for the loot, such as 312/500 or 567K/1M. */
+	boolean sameAs(StockStatus other)
+	{
+		// Targets never change; editing one makes a new object
+		return target == other.target && owned == other.owned && state == other.state;
+	}
+
+	/** The text for the loot, such as 312/500 or 567K/1M. Only for the client thread. */
 	String label()
+	{
+		if (label == null)
+		{
+			label = makeLabel();
+		}
+		return label;
+	}
+
+	private String makeLabel()
 	{
 		String want = ShortNumber.format(target.getTarget());
 		if (state == StockState.UNKNOWN)
@@ -58,15 +79,43 @@ class StockStatus
 		return have + "/" + want;
 	}
 
-	/** A shorter label for the bank, such as 1.2K/5K instead of 1,234/5,000. */
-	String compactLabel()
+	/**
+	 * A label narrow enough for a bank slot, such as 1.2K/5K. When both numbers
+	 * would not fit or would look the same, it says how many are missing: 16 more.
+	 * Only for the client thread, and always with the same width.
+	 */
+	String bankLabel(ToIntFunction<String> widthOf, int maxWidth)
 	{
-		String have = ShortNumber.compact(owned);
-		String want = ShortNumber.compact(target.getTarget());
-		if (state == StockState.UNKNOWN || have.equals(want))
+		if (bankLabel == null)
 		{
-			return label();
+			bankLabel = makeBankLabel(widthOf, maxWidth);
 		}
-		return have + "/" + want;
+		return bankLabel;
+	}
+
+	private String makeBankLabel(ToIntFunction<String> widthOf, int maxWidth)
+	{
+		String want = ShortNumber.compact(target.getTarget());
+		if (state == StockState.UNKNOWN)
+		{
+			return "?/" + want;
+		}
+
+		String have = ShortNumber.compact(owned);
+		if (!have.equals(want))
+		{
+			for (String number : List.of(have, ShortNumber.whole(owned)))
+			{
+				String both = number + "/" + want;
+				if (widthOf.applyAsInt(both) <= maxWidth)
+				{
+					return both;
+				}
+			}
+		}
+
+		long missing = target.getTarget() - owned;
+		String more = ShortNumber.compact(missing) + " more";
+		return widthOf.applyAsInt(more) <= maxWidth ? more : ShortNumber.whole(missing) + " more";
 	}
 }

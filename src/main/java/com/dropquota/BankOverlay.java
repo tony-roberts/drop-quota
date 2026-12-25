@@ -17,6 +17,9 @@ import net.runelite.client.ui.overlay.WidgetItemOverlay;
 /** Outlines items in the open bank that are below their target, with the count underneath. */
 class BankOverlay extends WidgetItemOverlay
 {
+	// Bank slots are 48 pixels apart. Slightly more still leaves a gap to most neighbours.
+	private static final int MAX_LABEL_WIDTH = 50;
+
 	private final DropQuotaPlugin plugin;
 	private final DropQuotaConfig config;
 	private final ItemManager itemManager;
@@ -55,9 +58,9 @@ class BankOverlay extends WidgetItemOverlay
 		graphics.drawImage(outline, bounds.x, bounds.y, null);
 
 		// At the bottom, because the game writes the quantity at the top
-		String label = status.compactLabel();
 		graphics.setFont(FontManager.getRunescapeSmallFont());
 		FontMetrics font = graphics.getFontMetrics();
+		String label = status.bankLabel(font::stringWidth, MAX_LABEL_WIDTH);
 		int x = bounds.x + (bounds.width - font.stringWidth(label)) / 2;
 		OverlayUtil.renderTextLocation(graphics, new Point(x, bounds.y + bounds.height), label, color);
 	}

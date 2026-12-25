@@ -1,6 +1,6 @@
 package com.dropquota;
 
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import java.util.List;
 import java.util.Map;
@@ -54,11 +54,14 @@ public class TargetEvaluatorTest
 	}
 
 	@Test
-	public void sharedTileShowsTheItemFurthestBelowItsTarget()
+	public void sharedTileListsEveryNeededItemShortestFirst()
 	{
 		stock.setBank(Map.of(RANARR, 400, COINS, 100), 1000);
 		Map<Integer, StockStatus> statuses = TargetEvaluator.byItemId(TargetEvaluator.evaluateSorted(List.of(ranarr, coins), stock));
-		assertTrue("100/1,000".equals(TargetEvaluator.mostNeeded(List.of(RANARR, COINS), statuses).label()));
+		List<StockStatus> needed = TargetEvaluator.needed(List.of(RANARR, 526, COINS), statuses);
+		assertEquals(2, needed.size());
+		assertEquals("Coins", needed.get(0).getTarget().getName());
+		assertEquals("Ranarr weed", needed.get(1).getTarget().getName());
 	}
 
 	@Test
@@ -66,7 +69,7 @@ public class TargetEvaluatorTest
 	{
 		stock.setBank(Map.of(RANARR, 500), 1000);
 		Map<Integer, StockStatus> statuses = TargetEvaluator.byItemId(TargetEvaluator.evaluateSorted(List.of(ranarr), stock));
-		assertNull(TargetEvaluator.mostNeeded(List.of(RANARR, 526), statuses));
+		assertTrue(TargetEvaluator.needed(List.of(RANARR, 526), statuses).isEmpty());
 	}
 
 	@Test

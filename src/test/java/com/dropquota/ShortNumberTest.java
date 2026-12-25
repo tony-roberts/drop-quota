@@ -1,6 +1,7 @@
 package com.dropquota;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import java.util.Map;
 import java.util.Set;
 import org.junit.Test;
@@ -44,19 +45,51 @@ public class ShortNumberTest
 		assertEquals("12,560/12,590", label(12_560, 12_590));
 	}
 
-	@Test
-	public void bankLabelsAreShortenedSooner()
+	/** Roughly the widths of RuneLite's small font. */
+	private static String bankLabel(int owned, int target)
 	{
-		assertEquals("312/500", status(312, 500).compactLabel());
-		assertEquals("999/1K", status(999, 1_000).compactLabel());
-		assertEquals("1.2K/5K", status(1_234, 5_000).compactLabel());
-		assertEquals("4.9K/5K", status(4_999, 5_000).compactLabel());
-		assertEquals("12.5K/25K", status(12_500, 25_000).compactLabel());
+		return status(owned, target).bankLabel(ShortNumberTest::width, 50);
+	}
+
+	private static int width(String text)
+	{
+		return text.chars().map(c -> c == '.' ? 3 : 6).sum();
 	}
 
 	@Test
-	public void bankLabelsNeverLookFinishedEarly()
+	public void bankLabelsAreShortenedSooner()
 	{
-		assertEquals("1,250/1,290", status(1_250, 1_290).compactLabel());
+		assertEquals("312/500", bankLabel(312, 500));
+		assertEquals("999/1K", bankLabel(999, 1_000));
+		assertEquals("1.2K/5K", bankLabel(1_234, 5_000));
+		assertEquals("4.9K/5K", bankLabel(4_999, 5_000));
+	}
+
+	@Test
+	public void bankLabelsDropTheDecimalWhenThereIsNoRoom()
+	{
+		assertEquals("99K/100K", bankLabel(99_900, 100_000));
+	}
+
+	@Test
+	public void bankLabelsSayWhatIsMissingWhenBothNumbersLookTheSame()
+	{
+		assertEquals("16 more", bankLabel(1_234, 1_250));
+		assertEquals("20 more", bankLabel(12_540, 12_560));
+		assertEquals("49 more", bankLabel(1_050, 1_099));
+	}
+
+	@Test
+	public void bankLabelsAlwaysFit()
+	{
+		int[] targets = {1, 9, 999, 1_000, 1_099, 9_999, 12_560, 99_999, 100_000, 999_999, 1_999_999, 99_900_000, 999_999_999, Integer.MAX_VALUE};
+		for (int target : targets)
+		{
+			for (int owned : new int[]{0, target / 100, target / 3, target / 2, (int) (target * 0.999), target - 1})
+			{
+				String label = bankLabel(owned, target);
+				assertTrue(label, width(label) <= 54);
+			}
+		}
 	}
 }

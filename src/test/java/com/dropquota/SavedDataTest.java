@@ -36,21 +36,20 @@ public class SavedDataTest
 	@Test
 	public void snapshotSurvivesSavingAndLoading()
 	{
-		StockSnapshot after = gson.fromJson(gson.toJson(new StockSnapshot(1234, Map.of(217, 3), Map.of(217, 4), Map.of(217, 5))), StockSnapshot.class);
+		StockSnapshot after = gson.fromJson(gson.toJson(new StockSnapshot(1234, Map.of(217, 3), Map.of(217, 5))), StockSnapshot.class);
 		StockTracker stock = new StockTracker();
 		stock.restore(after);
 		assertEquals(StockSnapshot.CURRENT_VERSION, after.getSchemaVersion());
-		assertEquals(12, stock.owned(new StockTarget("Herb", 217, Set.of(217), 5, true)));
+		assertEquals(8, stock.owned(new StockTarget("Herb", 217, Set.of(217), 5, true)));
 	}
 
 	@Test
-	public void snapshotFromBeforeTheHerbSackStillLoads()
+	public void herbSackCountsFromAnOlderVersionAreIgnored()
 	{
-		StockSnapshot old = gson.fromJson("{\"schemaVersion\":1,\"bankReadAt\":5,\"bank\":{\"217\":6}}", StockSnapshot.class);
+		StockSnapshot old = gson.fromJson("{\"schemaVersion\":1,\"bankReadAt\":5,\"bank\":{\"217\":6},\"herbSack\":{\"217\":9}}", StockSnapshot.class);
 		StockTracker stock = new StockTracker();
 		stock.restore(old);
 		assertEquals(6, stock.owned(new StockTarget("Herb", 217, Set.of(217), 5, true)));
-		assertFalse(stock.getHerbSack().isKnown());
 	}
 
 	@Test

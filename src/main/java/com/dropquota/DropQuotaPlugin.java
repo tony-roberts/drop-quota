@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
-import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
@@ -20,20 +19,17 @@ import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuEntryAdded;
-import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
-import net.runelite.api.gameval.ItemID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -56,13 +52,6 @@ import net.runelite.client.util.Text;
 )
 public class DropQuotaPlugin extends Plugin implements TargetActions
 {
-	private static final Set<Integer> HERB_SACKS = Set.of(
-		ItemID.SLAYER_HERB_SACK,
-		ItemID.SLAYER_HERB_SACK_OPEN,
-		ItemID.SLAYER_HERB_SACK_SILK,
-		ItemID.SLAYER_HERB_SACK_SILK_OPEN
-	);
-
 	@Inject
 	private Client client;
 
@@ -105,6 +94,8 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	private final GroundItemTracker<WorldPoint, ItemLayer> groundItems = new GroundItemTracker<>();
 	private Map<Integer, StockStatus> statuses = Map.of();
 	private String account;
+	// What the panel was last given, or null for a new panel
+	private PanelView lastView;
 	private boolean snapshotChanged;
 	private boolean depositBoxOpen;
 	private boolean depositBoxClosed;
@@ -136,7 +127,11 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		clientToolbar.addNavigation(navigationButton);
 		overlayManager.add(lootOverlay);
 		overlayManager.add(bankOverlay);
-		clientThread.invokeLater(() -> switchAccount(configManager.getRSProfileKey()));
+		clientThread.invokeLater(() ->
+		{
+			lastView = null;
+			switchAccount(configManager.getRSProfileKey());
+		});
 	}
 
 	@Override
@@ -223,10 +218,15 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			Player player = client.getLocalPlayer();
 			String name = player == null ? null : player.getName();
-			view = new PanelView(account, name, stock.getBankReadAt(), isSackUnchecked(), sorted);
+			view = new PanelView(account, name, stock.getBankReadAt(), sorted);
 		}
-		PanelView newView = view;
-		SwingUtilities.invokeLater(() -> panel.showView(newView));
+		if (lastView == null || !view.sameAs(lastView))
+		{
+			// Most changes are to items without a target, and those do not need to redraw the panel
+			lastView = view;
+			PanelView newView = view;
+			SwingUtilities.invokeLater(() -> panel.showView(newView));
+		}
 	}
 
 	// ---- Counting ----
@@ -248,62 +248,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	}
 
 	@Subscribe
-	public void onChatMessage(ChatMessage event)
-	{
-		if (event.getType() != ChatMessageType.GAMEMESSAGE && event.getType() != ChatMessageType.SPAM)
-		{
-			return;
-		}
-
-		String message = Text.removeTags(event.getMessage());
-		boolean changed;
-		if (message.equals("You empty all of your containers into the bank."))
-		{
-			if (depositBoxOpen)
-			{
-				stock.depositHerbSack();
-			}
-			else
-			{
-				stock.getHerbSack().clear();
-			}
-			changed = true;
-		}
-		else
-		{
-			changed = stock.getHerbSack().onMessage(message);
-		}
-
-		if (changed)
-		{
-			snapshotChanged = true;
-			refresh();
-		}
-	}
-
-	@Subscribe
-	public void onMenuOptionClicked(MenuOptionClicked event)
-	{
-		if (!HERB_SACKS.contains(event.getItemId()))
-		{
-			return;
-		}
-
-		String option = Text.removeTags(event.getMenuOption());
-		boolean empty = option.startsWith("Empty");
-		if (empty && event.getParam1() == InterfaceID.BankDepositbox.INVENTORY)
-		{
-			stock.depositHerbSack();
-			snapshotChanged = true;
-			refresh();
-		}
-		else if (empty || option.equals("Fill"))
-		{
-			stock.getHerbSack().expectMove();
-		}
-	}
-
-	@Subscribe
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
 		if (event.getGroupId() == InterfaceID.BANK_DEPOSITBOX)
@@ -320,16 +264,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			depositBoxClosed = true;
 		}
-	}
-
-	private boolean isSackUnchecked()
-	{
-		boolean wantsHerbs = targets.getAll().stream()
-			.flatMap(target -> target.getItemIds().stream())
-			.anyMatch(HerbForms::isGrimy);
-		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
-		return wantsHerbs && inventory != null && !stock.getHerbSack().isKnown()
-			&& HERB_SACKS.stream().anyMatch(inventory::contains);
 	}
 
 	@Subscribe
@@ -469,7 +403,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private void addBankOption(MenuEntryAdded event, String option, Runnable onClick)
 	{
-		client.createMenuEntry(-1)
+		client.getMenu().createMenuEntry(-1)
 			.setParam0(event.getActionParam0())
 			.setParam1(event.getActionParam1())
 			.setTarget(event.getTarget())

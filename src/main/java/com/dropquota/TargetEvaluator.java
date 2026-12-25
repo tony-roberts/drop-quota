@@ -1,5 +1,6 @@
 package com.dropquota;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -59,18 +60,19 @@ final class TargetEvaluator
 		return statuses;
 	}
 
-	/** The needed item furthest below its target, or null if nothing here is needed. */
-	static StockStatus mostNeeded(Collection<Integer> itemIds, Map<Integer, StockStatus> statuses)
+	/** The needed items among these, furthest below target first. Usually empty. */
+	static List<StockStatus> needed(Collection<Integer> itemIds, Map<Integer, StockStatus> statuses)
 	{
-		StockStatus result = null;
+		List<StockStatus> needed = new ArrayList<>();
 		for (int itemId : itemIds)
 		{
 			StockStatus status = statuses.get(itemId);
-			if (status != null && status.isNeeded() && (result == null || status.progress() < result.progress()))
+			if (status != null && status.isNeeded())
 			{
-				result = status;
+				needed.add(status);
 			}
 		}
-		return result;
+		needed.sort(SHORTEST_FIRST);
+		return needed;
 	}
 }
