@@ -6,18 +6,21 @@ import java.util.Objects;
 /** Everything the side panel shows. Never changes, so it is safe to pass between threads. */
 class PanelView
 {
-	static final PanelView LOGGED_OUT = new PanelView(null, null, 0, List.of());
+	static final PanelView LOGGED_OUT = new PanelView(null, null, 0, false, List.of());
 
 	private final String account;
 	private final String characterName;
 	private final long bankReadAt;
+	private final boolean groupStorageUnread;
 	private final List<StockStatus> statuses;
 
-	PanelView(String account, String characterName, long bankReadAt, List<StockStatus> statuses)
+	PanelView(String account, String characterName, long bankReadAt, boolean groupStorageUnread,
+		List<StockStatus> statuses)
 	{
 		this.account = account;
 		this.characterName = characterName;
 		this.bankReadAt = bankReadAt;
+		this.groupStorageUnread = groupStorageUnread;
 		this.statuses = statuses;
 	}
 
@@ -37,6 +40,12 @@ class PanelView
 		return bankReadAt;
 	}
 
+	/** Whether group storage has to be opened before every target counts it. */
+	boolean isGroupStorageUnread()
+	{
+		return groupStorageUnread;
+	}
+
 	/** Whether any target still needs the bank to be opened before it can be counted. */
 	boolean hasUnknown()
 	{
@@ -47,7 +56,8 @@ class PanelView
 	boolean sameAs(PanelView other)
 	{
 		if (!Objects.equals(account, other.account) || !Objects.equals(characterName, other.characterName)
-			|| bankReadAt != other.bankReadAt || statuses.size() != other.statuses.size())
+			|| bankReadAt != other.bankReadAt || groupStorageUnread != other.groupStorageUnread
+			|| statuses.size() != other.statuses.size())
 		{
 			return false;
 		}

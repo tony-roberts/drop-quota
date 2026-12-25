@@ -35,6 +35,7 @@ class TargetPanel extends PluginPanel
 
 	private final JLabel status = new JLabel();
 	private final JLabel unknownHint = new JLabel("? = open your bank to count it");
+	private final JLabel groupHint = new JLabel("Open group storage to count it too");
 	private final JButton add = new JButton("Add item");
 	private final JLabel hint = new JLabel();
 	private final JPanel list = new JPanel();
@@ -66,12 +67,19 @@ class TargetPanel extends PluginPanel
 		status.setFont(FontManager.getRunescapeSmallFont());
 		status.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 
-		unknownHint.setFont(FontManager.getRunescapeSmallFont());
-		unknownHint.setForeground(ColorScheme.PROGRESS_INPROGRESS_COLOR);
+		JPanel hints = new JPanel(new BorderLayout(0, 4));
+		hints.setOpaque(false);
+		hints.add(unknownHint, BorderLayout.NORTH);
+		hints.add(groupHint, BorderLayout.SOUTH);
+		for (JLabel label : List.of(unknownHint, groupHint))
+		{
+			label.setFont(FontManager.getRunescapeSmallFont());
+			label.setForeground(ColorScheme.PROGRESS_INPROGRESS_COLOR);
+		}
 		JPanel info = new JPanel(new BorderLayout(0, 4));
 		info.setOpaque(false);
 		info.add(status, BorderLayout.NORTH);
-		info.add(unknownHint, BorderLayout.SOUTH);
+		info.add(hints, BorderLayout.SOUTH);
 
 		add.setFocusPainted(false);
 		add.setToolTipText("Search for an item in the chatbox");
@@ -142,6 +150,7 @@ class TargetPanel extends PluginPanel
 		boolean loggedIn = view.getAccount() != null;
 		add.setEnabled(loggedIn);
 		unknownHint.setVisible(view.hasUnknown());
+		groupHint.setVisible(view.isGroupStorageUnread());
 		clearAll.setVisible(!view.getStatuses().isEmpty());
 		showStatus();
 		showRows();
