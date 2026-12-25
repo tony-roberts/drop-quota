@@ -20,7 +20,7 @@ final class ItemMatcher
 	static class Candidate
 	{
 		private final int itemId;
-		private final String name;
+		private final String key;
 		private final int rank;
 		private final Supplier<Object> look;
 
@@ -31,7 +31,7 @@ final class ItemMatcher
 		Candidate(int itemId, String name, int rank, Supplier<Object> look)
 		{
 			this.itemId = itemId;
-			this.name = name;
+			this.key = name.toLowerCase();
 			this.rank = rank;
 			this.look = look;
 		}
@@ -43,7 +43,7 @@ final class ItemMatcher
 
 		private String key()
 		{
-			return name.toLowerCase();
+			return key;
 		}
 	}
 
