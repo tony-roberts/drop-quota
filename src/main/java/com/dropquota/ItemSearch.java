@@ -34,6 +34,7 @@ import java.util.function.IntConsumer;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.WorldType;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.ItemQuantityMode;
 import net.runelite.api.widgets.JavaScriptCallback;
@@ -62,11 +63,17 @@ class ItemSearch extends ChatboxTextInput
 	private static final int MAX_RESULTS = 24;
 	private static final int FONT_SIZE = 16;
 	private static final int HOVERED_OPACITY = 128;
+	// How long to read item names before letting the game carry on
+	private static final long SLICE_NANOS = 4_000_000;
 
 	private final ChatboxPanelManager chatboxPanelManager;
 	private final ItemManager itemManager;
 	private final Client client;
 
+	// Null until the first search
+	private ItemNames names;
+	private boolean namesFromMembersWorld;
+	private boolean shown;
 	private List<ItemMatcher.Candidate> results = List.of();
 	private int index = -1;
 	private IntConsumer onSelected = itemId ->
@@ -94,7 +101,52 @@ class ItemSearch extends ChatboxTextInput
 	void open(IntConsumer whenSelected)
 	{
 		onSelected = whenSelected;
+		// Free-to-play worlds say that members' items cannot be traded
+		boolean members = client.getWorldType().contains(WorldType.MEMBERS);
+		if (names == null || !names.isReady() || namesFromMembersWorld != members)
+		{
+			namesFromMembersWorld = members;
+			loadNames();
+		}
 		build();
+	}
+
+	/** Reads all item names on the client thread, a little at a time so the game does not freeze. */
+	private void loadNames()
+	{
+		ItemNames loading = new ItemNames(client.getItemCount());
+		names = loading;
+		clientThread.invokeLater(() ->
+		{
+			if (names != loading)
+			{
+				// A newer search started again
+				return true;
+			}
+
+			long start = System.nanoTime();
+			boolean ready = loading.readSlice(this::readItem, () -> System.nanoTime() - start > SLICE_NANOS);
+			if (ready && shown)
+			{
+				search();
+				update();
+			}
+			return ready;
+		});
+	}
+
+	private ItemNames.Entry readItem(int itemId)
+	{
+		// Skips notes, placeholders and worn versions
+		if (itemManager.canonicalize(itemId) != itemId)
+		{
+			return null;
+		}
+
+		ItemComposition item = itemManager.getItemComposition(itemId);
+		String name = item.getMembersName();
+		// The game calls items it does not know "null"
+		return name == null || name.equalsIgnoreCase("null") ? null : new ItemNames.Entry(itemId, name, item.isTradeable());
 	}
 
 	private void search()
@@ -102,7 +154,7 @@ class ItemSearch extends ChatboxTextInput
 		index = -1;
 		results = List.of();
 		String search = getValue().trim().toLowerCase();
-		if (search.isEmpty())
+		if (search.isEmpty() || !names.isReady())
 		{
 			return;
 		}
@@ -116,31 +168,19 @@ class ItemSearch extends ChatboxTextInput
 		}
 
 		List<ItemMatcher.Candidate> matches = new ArrayList<>();
-		for (int itemId = 0; itemId < client.getItemCount(); itemId++)
+		for (ItemNames.Entry item : names.containing(search))
 		{
-			// Skips notes, placeholders and worn versions
-			if (itemManager.canonicalize(itemId) != itemId)
-			{
-				continue;
-			}
-
-			ItemComposition item = itemManager.getItemComposition(itemId);
-			String name = item.getMembersName();
-			// The game calls items it does not know "null"
-			if (name == null || name.equalsIgnoreCase("null") || !name.toLowerCase().contains(search))
-			{
-				continue;
-			}
-
-			matches.add(new ItemMatcher.Candidate(itemId, name, rank(item, soldOnExchange), () -> look(item)));
+			int itemId = item.getItemId();
+			matches.add(new ItemMatcher.Candidate(itemId, item.getName(), rank(item, soldOnExchange),
+				() -> look(itemManager.getItemComposition(itemId))));
 		}
 		results = ItemMatcher.choose(matches, search, MAX_RESULTS);
 	}
 
-	private static int rank(ItemComposition item, Set<Integer> soldOnExchange)
+	private static int rank(ItemNames.Entry item, Set<Integer> soldOnExchange)
 	{
 		// Coins cannot be sold on the Grand Exchange, so name the real ones here
-		if (soldOnExchange.contains(item.getId()) || item.getId() == ItemID.COINS)
+		if (soldOnExchange.contains(item.getItemId()) || item.getItemId() == ItemID.COINS)
 		{
 			return 2;
 		}
@@ -160,7 +200,7 @@ class ItemSearch extends ChatboxTextInput
 		container.deleteAllChildren();
 
 		Widget prompt = container.createChild(-1, WidgetType.TEXT);
-		prompt.setText(getPrompt());
+		prompt.setText(names.isReady() ? getPrompt() : "Loading items...");
 		prompt.setTextColor(0x800000);
 		prompt.setFontId(getFontID());
 		prompt.setOriginalX(0);
@@ -291,8 +331,16 @@ class ItemSearch extends ChatboxTextInput
 	}
 
 	@Override
+	protected void open()
+	{
+		shown = true;
+		super.open();
+	}
+
+	@Override
 	protected void close()
 	{
+		shown = false;
 		value("");
 		results = List.of();
 		index = -1;
