@@ -16,7 +16,7 @@ public interface DropQuotaConfig extends Config
 	)
 	default Color markerColor()
 	{
-		return new Color(255, 157, 46);
+		return Color.CYAN;
 	}
 
 	@ConfigItem(
