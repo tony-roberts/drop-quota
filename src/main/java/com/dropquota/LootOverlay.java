@@ -44,6 +44,11 @@ class LootOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		if (plugin.getStatuses().isEmpty())
+		{
+			return null;
+		}
+
 		for (GroundItemTracker.Pile<ItemLayer> pile : plugin.getGroundItems().getPiles())
 		{
 			List<StockStatus> needed = TargetEvaluator.needed(pile.getItemIds(), plugin.getStatuses());

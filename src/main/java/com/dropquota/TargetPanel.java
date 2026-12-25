@@ -144,10 +144,10 @@ class TargetPanel extends PluginPanel
 		unknownHint.setVisible(view.hasUnknown());
 		clearAll.setVisible(!view.getStatuses().isEmpty());
 		showStatus();
-		showRows(loggedIn);
+		showRows();
 	}
 
-	private void showRows(boolean loggedIn)
+	private void showRows()
 	{
 		List<Integer> order = new ArrayList<>();
 		boolean editing = false;
@@ -171,13 +171,13 @@ class TargetPanel extends PluginPanel
 		rows.keySet().retainAll(current);
 		if (editing && sameRows && list.getComponentCount() >= current.size())
 		{
-			// Moving rows would interrupt typing, so sort again on the next update
+			// Moving rows would interrupt typing, so sort when the editing ends
 			return;
 		}
 
 		shownOrder = order;
 		list.removeAll();
-		if (loggedIn && current.isEmpty())
+		if (view.getAccount() != null && current.isEmpty())
 		{
 			list.add(hint);
 		}
@@ -199,6 +199,7 @@ class TargetPanel extends PluginPanel
 		itemManager.getImage(itemId).addTo(icon);
 		return new TargetRow(icon,
 			amount -> actions.changeTarget(view.getAccount(), itemId, amount),
+			this::showRows,
 			() -> clear(itemId));
 	}
 

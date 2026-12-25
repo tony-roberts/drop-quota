@@ -47,12 +47,6 @@ class StockTarget
 		return new StockTarget(name, primaryItemId, itemIds, newTarget);
 	}
 
-	/** Older versions saved grimy and clean herbs as one target. */
-	StockTarget withPrimaryOnly()
-	{
-		return new StockTarget(name, primaryItemId, Set.of(primaryItemId), target);
-	}
-
 	/** Saved data can be damaged or edited by hand, so check it before use. */
 	boolean isValid()
 	{

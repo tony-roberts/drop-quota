@@ -2,41 +2,47 @@
 
 A RuneLite plugin that marks loot you are running low on, and goes quiet once you have enough.
 
-Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are outlined with a count like `312/500`, and so is the item in your bank. When you reach the target the marker disappears, and it comes back by itself if you use some up. It is made with ironmen in mind, but works on any account.
+Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are marked with an outlined tile and a count like `312/500`, and the item is outlined in your bank too. When you reach the target the marker disappears, and it comes back by itself if you use some up.
+
+It is made with ironmen in mind, but works on any account.
 
 ## How to use it
 
-1. Open your bank once, so the plugin can count what you own.
-2. Click **Add item** in the side panel, or right-click an item in your bank and choose **Set stock target**.
-3. Type how many you want. `500`, `10k` and `1.5m` all work, up to 2,147,483,647.
+1. Open your bank, so the plugin can count what you own.
+2. Click **Add item** in the side panel and search for an item, or right-click one in your bank and choose **Set stock target**.
+3. Type how many you want and press Enter. `500`, `10k` and `1.5m` all work, up to 2,147,483,647.
 
-In the side panel you can change a target by clicking its number, or clear it with **X**. Each character has its own targets.
+To change a target, click its number in the side panel, type a new one and press Enter. **X** clears it. You can also right-click the item in your bank to edit or clear its target.
+
+Each character has its own targets, and so does each separate game mode, such as Leagues.
+
+## What the markers mean
+
+- `312/500` means you own 312 and want 500. Big numbers are shortened, such as `567K/1M`.
+- `16 more` appears in the bank when both numbers would not fit or would look the same. It is how many you still need.
+- `?/500` means the plugin does not know yet how many are in your bank. Open your bank to count them.
+
+Only your own drops, your group's drops and items that spawn in the world are marked, not other players' drops.
 
 ## What it counts
 
 - Your bank, as of the last time you opened it
 - Your inventory, including noted items
-- Items put in a deposit box since you last opened your bank
+- Items put from your inventory into a deposit box since you last opened your bank
 
-Grimy and clean herbs are separate items, each with its own target. Monsters drop grimy ones, so set a target for the grimy herb to have those drops marked.
+Not counted: anything you are wearing, anything inside something you carry, such as a rune pouch, herb sack or looting bag, and storage outside your normal bank slots, such as potion storage, the seed vault and group storage.
 
-Not counted: anything you carry items in, such as a herb sack, gem bag, seed box or looting bag, and storage outside your normal bank slots, such as potion storage, the seed vault and group storage.
-
-Each potion dose and jewellery charge is a separate item too, so a target for Prayer potion(4) does not count Prayer potion(3).
-
-## When counts can be out of date
+Grimy and clean herbs are separate items, and so is each potion dose and jewellery charge. Monsters drop grimy herbs, so set a target for the grimy one to have those drops marked.
 
 Counts only change while the plugin is running. Anything you do on mobile, in another client or with the plugin turned off is picked up the next time you open your bank in RuneLite.
 
-A `?` instead of a count means the item has not been counted yet, usually because you just added it. Open your bank to count it.
-
 ## Settings
 
-- **Marker colour:** the colour of the outline and count
-- **Show count on loot:** the count under the tile, with item names when several drops on it are needed
+- **Marker colour:** the colour of the outlines, and of the counts on loot and in the bank
+- **Show count on loot:** the count under the tile, with item names when several drops on it are needed. The outline stays either way
 - **Show count on Take:** the count in the right-click menu
 - **Mark items in bank:** the outline and count on bank items below their target
 
 ## Privacy
 
-The plugin makes no network requests. It only draws on the screen, and never clicks, picks up or hides anything.
+The plugin makes no network requests of its own. It never picks up, hides or clicks anything for you. Your targets and last known counts are saved in your RuneLite settings.
