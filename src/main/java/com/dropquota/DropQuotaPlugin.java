@@ -40,6 +40,7 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
+import net.runelite.client.game.chatbox.ChatboxTextInput;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
@@ -370,7 +371,12 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			itemIds[i] = items[i].getId();
 			quantities[i] = items[i].getQuantity();
 		}
-		return StockTracker.tally(itemIds, quantities, itemManager::canonicalize);
+		return StockTracker.tally(itemIds, quantities, itemManager::canonicalize, this::isPlaceholder);
+	}
+
+	private boolean isPlaceholder(int itemId)
+	{
+		return itemManager.getItemComposition(itemId).getPlaceholderTemplateId() != -1;
 	}
 
 	// ---- Items on the ground ----
@@ -479,17 +485,21 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		int primary = itemManager.canonicalize(itemId);
 		String name = itemManager.getItemComposition(primary).getMembersName();
 		StockTarget existing = targets.get(primary);
-		chatboxPanelManager.openTextInput("How many " + name + " do you want? (500, 10k, 1m)")
-			.addCharValidator(AmountParser::isAllowed)
+		String question = "How many " + name + " do you want?<br>" + AmountParser.HELP;
+		ChatboxTextInput input = chatboxPanelManager.openTextInput(question);
+		input.addCharValidator(AmountParser::isAllowed)
 			.value(existing == null ? "" : Integer.toString(existing.getTarget()))
+			.onChanged(text -> input.prompt(question))
 			.onDone(text ->
 			{
-				int amount = AmountParser.parse(text);
-				if (amount == 0)
+				String problem = AmountParser.problem(text);
+				if (problem != null)
 				{
 					// Keeps the box open so the number can be corrected
+					input.prompt("<col=ff0000>" + problem + "</col><br>" + AmountParser.HELP);
 					return false;
 				}
+				int amount = AmountParser.parse(text);
 				edit(forAccount, () ->
 				{
 					StockTarget current = targets.get(primary);
