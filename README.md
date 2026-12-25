@@ -33,7 +33,11 @@ Your own drops, your group's drops and items that spawn in the world are marked.
 - Items put from your inventory into a deposit box since you last opened your bank
 - Group storage, if you are a group ironman, as of the last time you opened it. You can turn this off in the settings
 
-Not counted: anything you are wearing, anything inside something you carry, such as a gem bag, seed box or looting bag, and storage outside your normal bank slots, such as potion storage and the seed vault.
+Not counted:
+
+- Anything you are wearing
+- Items inside these containers: looting bag, seed box, gem bag, coal bag, log basket, fish barrel, plank sack, tackle box, bolt pouch, essence pouches, forestry kit, huntsman's kit, master scroll book and Dizana's quiver
+- Storage outside your normal bank slots, such as potion storage and the seed vault
 
 Changes to group storage count once the game has saved them. What your teammates add or take shows up the next time you open it.
 
