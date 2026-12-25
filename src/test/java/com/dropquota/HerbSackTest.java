@@ -144,6 +144,46 @@ public class HerbSackTest
 	}
 
 	@Test
+	public void cleaningOrDroppingAHerbAfterFillingAFullSackIsNotAFill()
+	{
+		sack.expectFill();
+		sack.onOtherClick(GRIMY);
+		stock.setInventory(Map.of(GRIMY, 9));
+		stock.onTick(false);
+		assertTotals(5, 114);
+	}
+
+	@Test
+	public void takingAHerbAfterEmptyingNothingIsNotFromTheSack()
+	{
+		sack.expectEmpty();
+		sack.onOtherClick(GRIMY);
+		stock.setInventory(Map.of(GRIMY, 11));
+		stock.onTick(false);
+		assertTotals(5, 116);
+	}
+
+	@Test
+	public void clickingAHerbBeforeTheFillArrivesDoesNotHideTheFill()
+	{
+		sack.expectFill();
+		sack.onOtherClick(GRIMY);
+		stock.setInventory(Map.of());
+		stock.onTick(false);
+		assertTotals(15, 115);
+	}
+
+	@Test
+	public void clicksBeforeAFillAreForgotten()
+	{
+		sack.onOtherClick(GRIMY);
+		sack.expectFill();
+		stock.setInventory(Map.of(GRIMY, 9));
+		stock.onTick(false);
+		assertTotals(6, 115);
+	}
+
+	@Test
 	public void anUnfinishedFillDoesNotCatchLaterChanges()
 	{
 		sack.expectFill();
