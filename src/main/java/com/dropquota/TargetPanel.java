@@ -3,8 +3,10 @@ package com.dropquota;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -32,7 +34,7 @@ class TargetPanel extends PluginPanel
 	private final ItemManager itemManager;
 
 	private final JLabel status = new JLabel();
-	private final JLabel sackHint = new JLabel("Check your herb sack to count it");
+	private final JLabel unknownHint = new JLabel("? = open your bank to count it");
 	private final JButton add = new JButton("Add item");
 	private final JLabel hint = new JLabel();
 	private final JPanel list = new JPanel();
@@ -45,6 +47,8 @@ class TargetPanel extends PluginPanel
 
 	private PanelView view = PanelView.LOGGED_OUT;
 	private StockTarget cleared;
+	// Item ids in the order they are on screen, or null when the list has to be filled again
+	private List<Integer> shownOrder;
 
 	TargetPanel(TargetActions actions, ItemManager itemManager)
 	{
@@ -62,12 +66,12 @@ class TargetPanel extends PluginPanel
 		status.setFont(FontManager.getRunescapeSmallFont());
 		status.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 
-		sackHint.setFont(FontManager.getRunescapeSmallFont());
-		sackHint.setForeground(ColorScheme.PROGRESS_INPROGRESS_COLOR);
+		unknownHint.setFont(FontManager.getRunescapeSmallFont());
+		unknownHint.setForeground(ColorScheme.PROGRESS_INPROGRESS_COLOR);
 		JPanel info = new JPanel(new BorderLayout(0, 4));
 		info.setOpaque(false);
 		info.add(status, BorderLayout.NORTH);
-		info.add(sackHint, BorderLayout.SOUTH);
+		info.add(unknownHint, BorderLayout.SOUTH);
 
 		add.setFocusPainted(false);
 		add.setToolTipText("Search for an item in the chatbox");
@@ -131,12 +135,13 @@ class TargetPanel extends PluginPanel
 			hideUndo();
 			rows.clear();
 			list.removeAll();
+			shownOrder = null;
 		}
 		view = newView;
 
 		boolean loggedIn = view.getAccount() != null;
 		add.setEnabled(loggedIn);
-		sackHint.setVisible(view.isSackUnchecked());
+		unknownHint.setVisible(view.hasUnknown());
 		clearAll.setVisible(!view.getStatuses().isEmpty());
 		showStatus();
 		showRows(loggedIn);
@@ -144,17 +149,24 @@ class TargetPanel extends PluginPanel
 
 	private void showRows(boolean loggedIn)
 	{
-		Set<Integer> current = new HashSet<>();
+		List<Integer> order = new ArrayList<>();
 		boolean editing = false;
 		for (StockStatus stock : view.getStatuses())
 		{
 			int itemId = stock.getTarget().getPrimaryItemId();
-			current.add(itemId);
+			order.add(itemId);
 			TargetRow row = rows.computeIfAbsent(itemId, this::createRow);
 			row.update(stock);
 			editing |= row.isEditing();
 		}
 
+		if (order.equals(shownOrder))
+		{
+			// The rows are already in place, and have been updated
+			return;
+		}
+
+		Set<Integer> current = new HashSet<>(order);
 		boolean sameRows = rows.keySet().equals(current);
 		rows.keySet().retainAll(current);
 		if (editing && sameRows && list.getComponentCount() >= current.size())
@@ -163,6 +175,7 @@ class TargetPanel extends PluginPanel
 			return;
 		}
 
+		shownOrder = order;
 		list.removeAll();
 		if (loggedIn && current.isEmpty())
 		{
@@ -186,7 +199,6 @@ class TargetPanel extends PluginPanel
 		itemManager.getImage(itemId).addTo(icon);
 		return new TargetRow(icon,
 			amount -> actions.changeTarget(view.getAccount(), itemId, amount),
-			enabled -> actions.setEnabled(view.getAccount(), itemId, enabled),
 			() -> clear(itemId));
 	}
 

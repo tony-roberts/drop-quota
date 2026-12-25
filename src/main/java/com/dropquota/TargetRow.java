@@ -9,11 +9,9 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -26,18 +24,16 @@ class TargetRow extends JPanel
 {
 	private static final Color STOCKED = ColorScheme.PROGRESS_COMPLETE_COLOR;
 	private static final Color SHORT = ColorScheme.PROGRESS_INPROGRESS_COLOR;
-	private static final Color PAUSED = ColorScheme.MEDIUM_GRAY_COLOR;
 
 	private final JLabel name = new JLabel();
 	private final JLabel owned = new JLabel();
 	private final JTextField amount = new JTextField();
 	private final JLabel problem = new JLabel();
-	private final JCheckBox enabled = new JCheckBox();
 	private final ProgressLine progress = new ProgressLine();
 	private final IntConsumer onAmount;
 	private int target;
 
-	TargetRow(JLabel icon, IntConsumer onAmount, Consumer<Boolean> onEnabled, Runnable onClear)
+	TargetRow(JLabel icon, IntConsumer onAmount, Runnable onClear)
 	{
 		this.onAmount = onAmount;
 		setLayout(new BorderLayout(6, 4));
@@ -97,10 +93,6 @@ class TargetRow extends JPanel
 		text.add(count, BorderLayout.CENTER);
 		add(text, BorderLayout.CENTER);
 
-		enabled.setOpaque(false);
-		enabled.setBorder(BorderFactory.createEmptyBorder());
-		enabled.addActionListener(e -> onEnabled.accept(enabled.isSelected()));
-
 		JButton clear = new JButton("X");
 		clear.setFont(FontManager.getRunescapeSmallFont());
 		clear.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
@@ -112,7 +104,6 @@ class TargetRow extends JPanel
 
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 6));
 		buttons.setOpaque(false);
-		buttons.add(enabled);
 		buttons.add(clear);
 		add(buttons, BorderLayout.EAST);
 
@@ -130,22 +121,17 @@ class TargetRow extends JPanel
 	void update(StockStatus status)
 	{
 		StockTarget stockTarget = status.getTarget();
-		boolean active = stockTarget.isEnabled();
-		boolean stocked = status.getState() == StockState.STOCKED;
-		Color color = !active ? PAUSED : stocked ? STOCKED : SHORT;
+		Color color = status.getState() == StockState.STOCKED ? STOCKED : SHORT;
 
 		target = stockTarget.getTarget();
 		name.setText(stockTarget.getName());
 		name.setToolTipText(stockTarget.getName());
-		name.setForeground(active ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR);
 
 		String have = status.getState() == StockState.UNKNOWN ? "?" : String.format("%,d", status.getOwned());
 		owned.setText(have + " / ");
-		owned.setForeground(active ? color : ColorScheme.LIGHT_GRAY_COLOR);
+		owned.setForeground(color);
 		owned.setToolTipText(status.getState() == StockState.UNKNOWN ? "Open your bank to count this" : null);
 
-		enabled.setSelected(active);
-		enabled.setToolTipText(active ? "Pause this target" : "Resume this target");
 		progress.set(status.getState() == StockState.UNKNOWN ? 0 : status.progress(), color);
 
 		if (!isEditing())

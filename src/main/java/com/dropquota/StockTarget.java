@@ -13,15 +13,13 @@ class StockTarget
 	private final int primaryItemId;
 	private final Set<Integer> itemIds;
 	private final int target;
-	private final boolean enabled;
 
-	StockTarget(String name, int primaryItemId, Set<Integer> itemIds, int target, boolean enabled)
+	StockTarget(String name, int primaryItemId, Set<Integer> itemIds, int target)
 	{
 		this.name = name;
 		this.primaryItemId = primaryItemId;
 		this.itemIds = itemIds;
 		this.target = target;
-		this.enabled = enabled;
 	}
 
 	String getName()
@@ -44,25 +42,15 @@ class StockTarget
 		return target;
 	}
 
-	boolean isEnabled()
-	{
-		return enabled;
-	}
-
 	StockTarget withTarget(int newTarget)
 	{
-		return new StockTarget(name, primaryItemId, itemIds, newTarget, enabled);
-	}
-
-	StockTarget withEnabled(boolean newEnabled)
-	{
-		return new StockTarget(name, primaryItemId, itemIds, target, newEnabled);
+		return new StockTarget(name, primaryItemId, itemIds, newTarget);
 	}
 
 	/** Older versions saved grimy and clean herbs as one target. */
 	StockTarget withPrimaryOnly()
 	{
-		return new StockTarget(name, primaryItemId, Set.of(primaryItemId), target, enabled);
+		return new StockTarget(name, primaryItemId, Set.of(primaryItemId), target);
 	}
 
 	/** Saved data can be damaged or edited by hand, so check it before use. */
