@@ -49,7 +49,7 @@ class BankOverlay extends WidgetItemOverlay
 
 		Color color = config.markerColor();
 		Rectangle bounds = widgetItem.getCanvasBounds();
-		// Placeholders have quantity 0 but look like a single item
+		// A placeholder has none, but looks like a single item
 		int quantity = Math.max(1, widgetItem.getQuantity());
 		BufferedImage outline = itemManager.getItemOutline(realId, quantity, color);
 		graphics.drawImage(outline, bounds.x, bounds.y, null);
