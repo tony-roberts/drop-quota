@@ -25,6 +25,15 @@ public class SavedDataTest
 	}
 
 	@Test
+	public void oldCombinedHerbTargetKeepsOnlyItsNamedItem()
+	{
+		StockTarget old = new StockTarget("Dwarf weed", 267, Set.of(217, 267), 500, false).withPrimaryOnly();
+		assertTrue(old.getItemIds().equals(Set.of(267)));
+		assertEquals(500, old.getTarget());
+		assertFalse(old.isEnabled());
+	}
+
+	@Test
 	public void snapshotSurvivesSavingAndLoading()
 	{
 		StockSnapshot after = gson.fromJson(gson.toJson(new StockSnapshot(1234, Map.of(217, 3), Map.of(217, 4), Map.of(217, 5))), StockSnapshot.class);
