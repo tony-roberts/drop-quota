@@ -3,9 +3,9 @@ package com.dropquota;
 import java.util.Set;
 
 /**
- * One stock goal. itemIds holds every form that counts towards it, for
- * example both grimy and clean dwarf weed. Saved as JSON, so renaming a
- * field would lose saved targets.
+ * One stock goal. itemIds holds the items that count towards it, which is
+ * only the primary one for now: grimy and clean herbs have separate targets.
+ * Saved as JSON, so renaming a field would lose saved targets.
  */
 class StockTarget
 {
@@ -57,6 +57,12 @@ class StockTarget
 	StockTarget withEnabled(boolean newEnabled)
 	{
 		return new StockTarget(name, primaryItemId, itemIds, target, newEnabled);
+	}
+
+	/** Older versions saved grimy and clean herbs as one target. */
+	StockTarget withPrimaryOnly()
+	{
+		return new StockTarget(name, primaryItemId, Set.of(primaryItemId), target, enabled);
 	}
 
 	/** Saved data can be damaged or edited by hand, so check it before use. */

@@ -11,7 +11,7 @@ public interface DropQuotaConfig extends Config
 	@ConfigItem(
 		keyName = "markerColor",
 		name = "Marker colour",
-		description = "Colour of the tile outline and count",
+		description = "Colour of the outlines and counts",
 		position = 1
 	)
 	default Color markerColor()
@@ -37,6 +37,17 @@ public interface DropQuotaConfig extends Config
 		position = 3
 	)
 	default boolean showMenuCount()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showInBank",
+		name = "Mark items in bank",
+		description = "Outlines bank items that are below their target, with the count",
+		position = 4
+	)
+	default boolean showInBank()
 	{
 		return true;
 	}

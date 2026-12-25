@@ -93,6 +93,9 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	private LootOverlay lootOverlay;
 
 	@Inject
+	private BankOverlay bankOverlay;
+
+	@Inject
 	private DropQuotaConfig config;
 
 	// Everything below is only used on the client thread, except the panel and its button
@@ -131,6 +134,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			.build();
 		clientToolbar.addNavigation(navigationButton);
 		overlayManager.add(lootOverlay);
+		overlayManager.add(bankOverlay);
 		clientThread.invokeLater(() -> switchAccount(configManager.getRSProfileKey()));
 	}
 
@@ -138,6 +142,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	protected void shutDown()
 	{
 		overlayManager.remove(lootOverlay);
+		overlayManager.remove(bankOverlay);
 		clientToolbar.removeNavigation(navigationButton);
 		panel.stop();
 		clientThread.invokeLater(() ->
@@ -424,7 +429,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		}
 
 		String menuAccount = account;
-		int itemId = HerbForms.primary(itemManager.canonicalize(event.getItemId()));
+		int itemId = itemManager.canonicalize(event.getItemId());
 		boolean tracked = targets.get(itemId) != null;
 		if (tracked)
 		{
@@ -471,7 +476,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private void askAmount(String forAccount, int itemId)
 	{
-		int primary = HerbForms.primary(itemManager.canonicalize(itemId));
+		int primary = itemManager.canonicalize(itemId);
 		String name = itemManager.getItemComposition(primary).getMembersName();
 		StockTarget existing = targets.get(primary);
 		chatboxPanelManager.openTextInput("How many " + name + " do you want? (500, 10k, 1m)")
@@ -490,7 +495,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 					StockTarget current = targets.get(primary);
 					targets.put(current != null
 						? current.withTarget(amount)
-						: new StockTarget(name, primary, HerbForms.allForms(primary), amount, true));
+						: new StockTarget(name, primary, Set.of(primary), amount, true));
 				});
 				return true;
 			})

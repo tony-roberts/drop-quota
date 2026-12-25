@@ -14,7 +14,7 @@ public class StockTrackerTest
 	private static final int GRIMY_NOTED = 208;
 	private static final int CLEAN = 257;
 
-	private final StockTarget ranarr = new StockTarget("Ranarr weed", CLEAN, Set.of(GRIMY, CLEAN), 500, true);
+	private final StockTarget ranarr = new StockTarget("Grimy ranarr weed", GRIMY, Set.of(GRIMY), 500, true);
 	private final StockTracker stock = new StockTracker();
 
 	private static int canonical(int itemId)
@@ -42,10 +42,11 @@ public class StockTrackerTest
 	}
 
 	@Test
-	public void grimyAndCleanCountTowardsOneTarget()
+	public void grimyAndCleanAreCountedSeparately()
 	{
-		stock.setBank(items(GRIMY, 250, CLEAN, 250), 1000);
-		assertEquals(500, stock.owned(ranarr));
+		stock.setBank(items(GRIMY, 250, CLEAN, 40), 1000);
+		assertEquals(250, stock.owned(ranarr));
+		assertEquals(40, stock.owned(new StockTarget("Ranarr weed", CLEAN, Set.of(CLEAN), 500, true)));
 	}
 
 	@Test
@@ -63,7 +64,7 @@ public class StockTrackerTest
 	@Test
 	public void emptySlotsPlaceholdersAndOtherItemsAreIgnored()
 	{
-		stock.setBank(items(-1, 0, GRIMY, 0, 995, 5000, CLEAN, 7), 1000);
+		stock.setBank(items(-1, 0, GRIMY, 0, 995, 5000, GRIMY, 7), 1000);
 		assertEquals(7, stock.owned(ranarr));
 	}
 
@@ -90,7 +91,7 @@ public class StockTrackerTest
 	public void hugeStacksDoNotOverflow()
 	{
 		stock.setBank(items(GRIMY, Integer.MAX_VALUE), 1000);
-		stock.setInventory(items(CLEAN, Integer.MAX_VALUE));
+		stock.setInventory(items(GRIMY, Integer.MAX_VALUE));
 		assertEquals(2L * Integer.MAX_VALUE, stock.owned(ranarr));
 	}
 

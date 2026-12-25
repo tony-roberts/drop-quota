@@ -57,4 +57,16 @@ class StockStatus
 		}
 		return have + "/" + want;
 	}
+
+	/** A shorter label for the bank, such as 1.2K/5K instead of 1,234/5,000. */
+	String compactLabel()
+	{
+		String have = ShortNumber.compact(owned);
+		String want = ShortNumber.compact(target.getTarget());
+		if (state == StockState.UNKNOWN || have.equals(want))
+		{
+			return label();
+		}
+		return have + "/" + want;
+	}
 }
