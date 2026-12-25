@@ -3,11 +3,9 @@ package com.dropquota;
 import com.google.inject.Provides;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
-import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
@@ -20,25 +18,23 @@ import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuEntryAdded;
-import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
-import net.runelite.api.gameval.ItemID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.chatbox.ChatboxInput;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.game.chatbox.ChatboxTextInput;
 import net.runelite.client.plugins.Plugin;
@@ -56,13 +52,6 @@ import net.runelite.client.util.Text;
 )
 public class DropQuotaPlugin extends Plugin implements TargetActions
 {
-	private static final Set<Integer> HERB_SACKS = Set.of(
-		ItemID.SLAYER_HERB_SACK,
-		ItemID.SLAYER_HERB_SACK_OPEN,
-		ItemID.SLAYER_HERB_SACK_SILK,
-		ItemID.SLAYER_HERB_SACK_SILK_OPEN
-	);
-
 	@Inject
 	private Client client;
 
@@ -105,9 +94,12 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	private final GroundItemTracker<WorldPoint, ItemLayer> groundItems = new GroundItemTracker<>();
 	private Map<Integer, StockStatus> statuses = Map.of();
 	private String account;
+	// What the panel was last given, or null for a new panel
+	private PanelView lastView;
 	private boolean snapshotChanged;
 	private boolean depositBoxOpen;
 	private boolean depositBoxClosed;
+	private ChatboxTextInput amountInput;
 
 	private TargetPanel panel;
 	private NavigationButton navigationButton;
@@ -136,7 +128,11 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		clientToolbar.addNavigation(navigationButton);
 		overlayManager.add(lootOverlay);
 		overlayManager.add(bankOverlay);
-		clientThread.invokeLater(() -> switchAccount(configManager.getRSProfileKey()));
+		clientThread.invokeLater(() ->
+		{
+			lastView = null;
+			switchAccount(configManager.getRSProfileKey());
+		});
 	}
 
 	@Override
@@ -150,7 +146,21 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			switchAccount(null);
 			groundItems.clear();
+			itemSearch.forgetNames();
+			// One step later, in case a box is about to open
+			clientThread.invokeLater(this::closeInput);
 		});
+	}
+
+	/** Closes the search or amount box, but leaves other plugins' boxes alone. */
+	private void closeInput()
+	{
+		ChatboxInput current = chatboxPanelManager.getCurrentInput();
+		if (current != null && (current == itemSearch || current == amountInput))
+		{
+			chatboxPanelManager.close();
+		}
+		amountInput = null;
 	}
 
 	// ---- Characters and saving ----
@@ -223,10 +233,15 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			Player player = client.getLocalPlayer();
 			String name = player == null ? null : player.getName();
-			view = new PanelView(account, name, stock.getBankReadAt(), isSackUnchecked(), sorted);
+			view = new PanelView(account, name, stock.getBankReadAt(), sorted);
 		}
-		PanelView newView = view;
-		SwingUtilities.invokeLater(() -> panel.showView(newView));
+		if (lastView == null || !view.sameAs(lastView))
+		{
+			// Most changes are to items without a target, and those do not need to redraw the panel
+			lastView = view;
+			PanelView newView = view;
+			SwingUtilities.invokeLater(() -> panel.showView(newView));
+		}
 	}
 
 	// ---- Counting ----
@@ -248,62 +263,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	}
 
 	@Subscribe
-	public void onChatMessage(ChatMessage event)
-	{
-		if (event.getType() != ChatMessageType.GAMEMESSAGE && event.getType() != ChatMessageType.SPAM)
-		{
-			return;
-		}
-
-		String message = Text.removeTags(event.getMessage());
-		boolean changed;
-		if (message.equals("You empty all of your containers into the bank."))
-		{
-			if (depositBoxOpen)
-			{
-				stock.depositHerbSack();
-			}
-			else
-			{
-				stock.getHerbSack().clear();
-			}
-			changed = true;
-		}
-		else
-		{
-			changed = stock.getHerbSack().onMessage(message);
-		}
-
-		if (changed)
-		{
-			snapshotChanged = true;
-			refresh();
-		}
-	}
-
-	@Subscribe
-	public void onMenuOptionClicked(MenuOptionClicked event)
-	{
-		if (!HERB_SACKS.contains(event.getItemId()))
-		{
-			return;
-		}
-
-		String option = Text.removeTags(event.getMenuOption());
-		boolean empty = option.startsWith("Empty");
-		if (empty && event.getParam1() == InterfaceID.BankDepositbox.INVENTORY)
-		{
-			stock.depositHerbSack();
-			snapshotChanged = true;
-			refresh();
-		}
-		else if (empty || option.equals("Fill"))
-		{
-			stock.getHerbSack().expectMove();
-		}
-	}
-
-	@Subscribe
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
 		if (event.getGroupId() == InterfaceID.BANK_DEPOSITBOX)
@@ -320,16 +279,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			depositBoxClosed = true;
 		}
-	}
-
-	private boolean isSackUnchecked()
-	{
-		boolean wantsHerbs = targets.getAll().stream()
-			.flatMap(target -> target.getItemIds().stream())
-			.anyMatch(HerbForms::isGrimy);
-		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
-		return wantsHerbs && inventory != null && !stock.getHerbSack().isKnown()
-			&& HERB_SACKS.stream().anyMatch(inventory::contains);
 	}
 
 	@Subscribe
@@ -469,7 +418,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private void addBankOption(MenuEntryAdded event, String option, Runnable onClick)
 	{
-		client.createMenuEntry(-1)
+		client.getMenu().createMenuEntry(-1)
 			.setParam0(event.getActionParam0())
 			.setParam1(event.getActionParam1())
 			.setTarget(event.getTarget())
@@ -482,11 +431,18 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private void askAmount(String forAccount, int itemId)
 	{
+		if (!isActive(forAccount))
+		{
+			// The plugin was turned off or the character changed
+			return;
+		}
+
 		int primary = itemManager.canonicalize(itemId);
 		String name = itemManager.getItemComposition(primary).getMembersName();
 		StockTarget existing = targets.get(primary);
 		String question = "How many " + name + " do you want?<br>" + AmountParser.HELP;
 		ChatboxTextInput input = chatboxPanelManager.openTextInput(question);
+		amountInput = input;
 		input.addCharValidator(AmountParser::isAllowed)
 			.value(existing == null ? "" : Integer.toString(existing.getTarget()))
 			.onChanged(text -> input.prompt(question))
@@ -505,7 +461,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 					StockTarget current = targets.get(primary);
 					targets.put(current != null
 						? current.withTarget(amount)
-						: new StockTarget(name, primary, Set.of(primary), amount, true));
+						: new StockTarget(name, primary, Set.of(primary), amount));
 				});
 				return true;
 			})
@@ -515,9 +471,11 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	@Override
 	public void addItem(String forAccount)
 	{
+		// The click left the keyboard with the side panel, so hand it to the game for typing
+		client.getCanvas().requestFocusInWindow();
 		clientThread.invokeLater(() ->
 		{
-			if (client.getGameState() != GameState.LOGGED_IN)
+			if (client.getGameState() != GameState.LOGGED_IN || !isActive(forAccount))
 			{
 				return;
 			}
@@ -534,19 +492,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			if (target != null)
 			{
 				targets.put(target.withTarget(amount));
-			}
-		});
-	}
-
-	@Override
-	public void setEnabled(String forAccount, int primaryItemId, boolean enabled)
-	{
-		edit(forAccount, () ->
-		{
-			StockTarget target = targets.get(primaryItemId);
-			if (target != null)
-			{
-				targets.put(target.withEnabled(enabled));
 			}
 		});
 	}
@@ -569,12 +514,17 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		edit(forAccount, () -> targets.replaceAll(List.of()));
 	}
 
+	private boolean isActive(String forAccount)
+	{
+		return account != null && account.equals(forAccount);
+	}
+
 	/** Runs a change on the client thread, but only if the same character is still active. */
 	private void edit(String forAccount, Runnable change)
 	{
 		clientThread.invokeLater(() ->
 		{
-			if (account != null && Objects.equals(account, forAccount))
+			if (isActive(forAccount))
 			{
 				change.run();
 				targetsChanged();

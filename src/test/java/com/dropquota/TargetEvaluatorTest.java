@@ -1,6 +1,6 @@
 package com.dropquota;
 
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +13,8 @@ public class TargetEvaluatorTest
 	private static final int COINS = 995;
 
 	private final StockTracker stock = new StockTracker();
-	private final StockTarget ranarr = new StockTarget("Ranarr weed", RANARR, Set.of(RANARR), 500, true);
-	private final StockTarget coins = new StockTarget("Coins", COINS, Set.of(COINS), 1000, true);
+	private final StockTarget ranarr = new StockTarget("Ranarr weed", RANARR, Set.of(RANARR), 500);
+	private final StockTarget coins = new StockTarget("Coins", COINS, Set.of(COINS), 1000);
 
 	private StockStatus ranarrStatus()
 	{
@@ -54,11 +54,14 @@ public class TargetEvaluatorTest
 	}
 
 	@Test
-	public void sharedTileShowsTheItemFurthestBelowItsTarget()
+	public void sharedTileListsEveryNeededItemShortestFirst()
 	{
 		stock.setBank(Map.of(RANARR, 400, COINS, 100), 1000);
 		Map<Integer, StockStatus> statuses = TargetEvaluator.byItemId(TargetEvaluator.evaluateSorted(List.of(ranarr, coins), stock));
-		assertTrue("100/1,000".equals(TargetEvaluator.mostNeeded(List.of(RANARR, COINS), statuses).label()));
+		List<StockStatus> needed = TargetEvaluator.needed(List.of(RANARR, 526, COINS), statuses);
+		assertEquals(2, needed.size());
+		assertEquals("Coins", needed.get(0).getTarget().getName());
+		assertEquals("Ranarr weed", needed.get(1).getTarget().getName());
 	}
 
 	@Test
@@ -66,27 +69,19 @@ public class TargetEvaluatorTest
 	{
 		stock.setBank(Map.of(RANARR, 500), 1000);
 		Map<Integer, StockStatus> statuses = TargetEvaluator.byItemId(TargetEvaluator.evaluateSorted(List.of(ranarr), stock));
-		assertNull(TargetEvaluator.mostNeeded(List.of(RANARR, 526), statuses));
+		assertTrue(TargetEvaluator.needed(List.of(RANARR, 526), statuses).isEmpty());
 	}
 
 	@Test
-	public void pausedTargetsAreNotMarked()
-	{
-		stock.setBank(Map.of(RANARR, 1), 1000);
-		assertTrue(!TargetEvaluator.evaluate(ranarr.withEnabled(false), stock).isNeeded());
-	}
-
-	@Test
-	public void panelListsShortestFirstThenStockedThenPaused()
+	public void panelListsShortestFirstThenStocked()
 	{
 		stock.setBank(Map.of(RANARR, 400, COINS, 100, 1, 9), 1000);
-		StockTarget stocked = new StockTarget("Stocked", 1, Set.of(1), 5, true);
-		StockTarget paused = new StockTarget("Paused", 2, Set.of(2), 5, false);
+		StockTarget stocked = new StockTarget("Stocked", 1, Set.of(1), 5);
 		StringBuilder order = new StringBuilder();
-		for (StockStatus status : TargetEvaluator.evaluateSorted(List.of(paused, stocked, ranarr, coins), stock))
+		for (StockStatus status : TargetEvaluator.evaluateSorted(List.of(stocked, ranarr, coins), stock))
 		{
 			order.append(status.getTarget().getName()).append(' ');
 		}
-		assertTrue("Coins Ranarr weed Stocked Paused ".equals(order.toString()));
+		assertTrue("Coins Ranarr weed Stocked ".equals(order.toString()));
 	}
 }

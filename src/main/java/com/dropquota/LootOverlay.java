@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.Stroke;
+import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.ItemLayer;
@@ -45,16 +46,16 @@ class LootOverlay extends Overlay
 	{
 		for (GroundItemTracker.Pile<ItemLayer> pile : plugin.getGroundItems().getPiles())
 		{
-			StockStatus status = TargetEvaluator.mostNeeded(pile.getItemIds(), plugin.getStatuses());
-			if (status != null)
+			List<StockStatus> needed = TargetEvaluator.needed(pile.getItemIds(), plugin.getStatuses());
+			if (!needed.isEmpty())
 			{
-				drawMarker(graphics, pile.getLayer(), status);
+				drawMarker(graphics, pile.getLayer(), needed);
 			}
 		}
 		return null;
 	}
 
-	private void drawMarker(Graphics2D graphics, ItemLayer layer, StockStatus status)
+	private void drawMarker(Graphics2D graphics, ItemLayer layer, List<StockStatus> needed)
 	{
 		LocalPoint location = LocalPoint.fromWorld(layer.getWorldView(), layer.getWorldLocation());
 		if (location == null)
@@ -75,12 +76,17 @@ class LootOverlay extends Overlay
 		if (config.showCount())
 		{
 			// Below the tile, because Ground Items writes its names above it
-			String label = status.label();
 			FontMetrics font = graphics.getFontMetrics();
 			Rectangle bounds = tile.getBounds();
-			int x = (int) bounds.getCenterX() - font.stringWidth(label) / 2;
 			int y = (int) bounds.getMaxY() + font.getAscent() + 2;
-			OverlayUtil.renderTextLocation(graphics, new Point(x, y), label, color);
+			for (StockStatus status : needed)
+			{
+				// With several counts on one tile, say which item each one is for
+				String label = needed.size() == 1 ? status.label() : status.getTarget().getName() + " " + status.label();
+				int x = (int) bounds.getCenterX() - font.stringWidth(label) / 2;
+				OverlayUtil.renderTextLocation(graphics, new Point(x, y), label, color);
+				y += font.getHeight();
+			}
 		}
 	}
 }
