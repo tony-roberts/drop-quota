@@ -35,6 +35,20 @@ final class ShortNumber
 		return number >= THOUSAND && number < 10 * THOUSAND ? shorten(number, THOUSAND, "K") : format(number);
 	}
 
+	/** Never has a decimal, for when space is even tighter: 99,900 becomes 99K. */
+	static String whole(long number)
+	{
+		if (number < THOUSAND)
+		{
+			return Long.toString(number);
+		}
+		if (number < MILLION)
+		{
+			return number / THOUSAND + "K";
+		}
+		return number < BILLION ? number / MILLION + "M" : number / BILLION + "B";
+	}
+
 	private static String shorten(long number, long unit, String suffix)
 	{
 		long whole = number / unit;

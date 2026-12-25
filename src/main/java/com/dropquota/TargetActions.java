@@ -10,8 +10,6 @@ interface TargetActions
 
 	void changeTarget(String account, int primaryItemId, int amount);
 
-	void setEnabled(String account, int primaryItemId, boolean enabled);
-
 	void clearTarget(String account, int primaryItemId);
 
 	void restoreTarget(String account, StockTarget target);
