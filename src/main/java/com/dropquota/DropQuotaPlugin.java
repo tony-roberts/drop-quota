@@ -4,12 +4,16 @@ import com.google.inject.Provides;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.AccessLevel;
 import lombok.Getter;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
+import net.runelite.api.EnumComposition;
+import net.runelite.api.EnumID;
 import net.runelite.api.GameState;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.ItemLayer;
@@ -21,6 +25,7 @@ import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
@@ -29,10 +34,12 @@ import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPostFired;
+import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
@@ -58,6 +65,18 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 {
 	// The varbit is 4, 5 or 6 for the different kinds of group ironman
 	private static final int GROUP_IRONMAN = 4;
+	private static final Set<Integer> HERB_SACKS = Set.of(
+		ItemID.SLAYER_HERB_SACK,
+		ItemID.SLAYER_HERB_SACK_OPEN,
+		ItemID.SLAYER_HERB_SACK_SILK,
+		ItemID.SLAYER_HERB_SACK_SILK_OPEN
+	);
+	// The settings that change how much the player owns
+	private static final Set<String> COUNT_SETTINGS = Set.of(
+		DropQuotaConfig.COUNT_GROUP_STORAGE,
+		DropQuotaConfig.COUNT_RUNE_POUCH,
+		DropQuotaConfig.COUNT_HERB_SACK
+	);
 
 	@Inject
 	private Client client;
@@ -167,6 +186,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 				stock.restore(snapshot);
 			}
 			readInventory();
+			readRunePouch();
 		}
 		refresh();
 	}
@@ -178,6 +198,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			case LOGGED_IN:
 				readInventory();
+				readRunePouch();
 				refresh();
 				break;
 			case HOPPING:
@@ -193,7 +214,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		if (DropQuotaConfig.GROUP.equals(event.getGroup()) && DropQuotaConfig.COUNT_GROUP_STORAGE.equals(event.getKey()))
+		if (DropQuotaConfig.GROUP.equals(event.getGroup()) && COUNT_SETTINGS.contains(event.getKey()))
 		{
 			clientThread.invokeLater(this::refresh);
 		}
@@ -206,7 +227,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		refresh();
 	}
 
-	/** Call when the bank, group storage or deposits were counted. The inventory can always be read again. */
+	/** Call when the bank, group storage, herb sack or deposits were counted. The rest can always be read again. */
 	private void countsChanged()
 	{
 		if (account != null)
@@ -221,6 +242,8 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	{
 		refreshNeeded = false;
 		stock.setCountGroupStorage(config.countGroupStorage());
+		stock.setCountRunePouch(config.countRunePouch());
+		stock.setCountHerbSack(config.countHerbSack());
 		List<StockStatus> sorted = TargetEvaluator.evaluateAll(targets.values(), stock);
 		statuses = sorted.stream().collect(Collectors.toMap(status -> status.getTarget().getItemId(), status -> status));
 
@@ -236,7 +259,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		}
 		Player player = client.getLocalPlayer();
 		String name = player == null ? null : player.getName();
-		return new PanelView(account, name, stock.getBankReadAt(), isGroupStorageUnread(), sorted);
+		return new PanelView(account, name, stock.getBankReadAt(), isGroupStorageUnread(), isHerbSackUnchecked(), sorted);
 	}
 
 	/** Whether a group ironman still has to open group storage for some target. */
@@ -244,6 +267,15 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	{
 		return config.countGroupStorage() && client.getVarbitValue(VarbitID.IRONMAN) >= GROUP_IRONMAN
 			&& !targets.keySet().stream().allMatch(stock::isGroupStorageRead);
+	}
+
+	/** Whether the player carries a herb sack that was never checked, and has a target for a herb that fits in it. */
+	private boolean isHerbSackUnchecked()
+	{
+		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+		return config.countHerbSack() && !stock.getHerbSack().isKnown() && inventory != null
+			&& HERB_SACKS.stream().anyMatch(inventory::contains)
+			&& targets.keySet().stream().anyMatch(HerbSack::holds);
 	}
 
 	// ---- Counting ----
@@ -278,6 +310,25 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		if (client.getGameState() == GameState.LOGGED_IN && inventory != null)
 		{
 			stock.setInventory(countItems(inventory));
+		}
+	}
+
+	private void readRunePouch()
+	{
+		if (client.getGameState() == GameState.LOGGED_IN)
+		{
+			EnumComposition runes = client.getEnum(EnumID.RUNEPOUCH_RUNE);
+			stock.setRunePouch(RunePouch.read(client::getVarbitValue, runes::getIntValue));
+		}
+	}
+
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		if (RunePouch.isPouchVarbit(event.getVarbitId()))
+		{
+			readRunePouch();
+			refreshNeeded = true;
 		}
 	}
 
@@ -317,9 +368,15 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		}
 	}
 
-	/** An item can also be used straight on a deposit box, which never opens it. */
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		noticeHerbSack(event);
+		noticeUseOnDepositBox(event);
+	}
+
+	/** An item can also be used straight on a deposit box, which never opens it. */
+	private void noticeUseOnDepositBox(MenuOptionClicked event)
 	{
 		switch (event.getMenuAction())
 		{
@@ -341,6 +398,53 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 				// The player went on to do something else
 				stock.setUsedOnDepositBox(false);
 				break;
+		}
+	}
+
+	private void noticeHerbSack(MenuOptionClicked event)
+	{
+		if (!HERB_SACKS.contains(event.getItemId()))
+		{
+			return;
+		}
+
+		String option = Text.removeTags(event.getMenuOption());
+		if (option.equals("Fill"))
+		{
+			stock.getHerbSack().expectFill();
+		}
+		else if (option.startsWith("Empty"))
+		{
+			if (event.getParam1() == InterfaceID.BankDepositbox.INVENTORY)
+			{
+				// Goes straight into the bank, which cannot be seen from here
+				stock.emptyHerbSack(true);
+				countsChanged();
+			}
+			else
+			{
+				stock.getHerbSack().expectEmpty();
+			}
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		if (event.getType() != ChatMessageType.GAMEMESSAGE && event.getType() != ChatMessageType.SPAM)
+		{
+			return;
+		}
+
+		String message = Text.removeTags(event.getMessage());
+		if (message.equals("You empty all of your containers into the bank."))
+		{
+			stock.emptyHerbSack(isVisible(InterfaceID.BankDepositbox.UNIVERSE));
+			countsChanged();
+		}
+		else if (stock.getHerbSack().onMessage(message))
+		{
+			countsChanged();
 		}
 	}
 

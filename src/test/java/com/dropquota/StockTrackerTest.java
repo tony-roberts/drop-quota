@@ -14,6 +14,7 @@ public class StockTrackerTest
 	private static final int GRIMY_NOTED = 208;
 	private static final int GRIMY_PLACEHOLDER = 14_000;
 	private static final int CLEAN = 257;
+	private static final int RUNE = 560;
 
 	private final StockTracker stock = new StockTracker();
 
@@ -124,7 +125,7 @@ public class StockTrackerTest
 	@Test
 	public void targetAddedAfterARestartIsUnknownUntilTheBankOpens()
 	{
-		stock.restore(new StockSnapshot(1234, Map.of(GRIMY, 5, CLEAN, 0), Map.of(), Map.of()));
+		stock.restore(new StockSnapshot(1234, Map.of(GRIMY, 5, CLEAN, 0), Map.of(), Map.of(), null));
 		assertFalse(stock.isBankRead(995));
 		assertFalse(stock.snapshot(targetFor(995)).getBank().containsKey(995));
 		stock.setBank(items(995, 50), 2000);
@@ -250,5 +251,52 @@ public class StockTrackerTest
 		stock.restore(saved);
 		assertEquals(250, stock.owned(GRIMY));
 		assertTrue(stock.isGroupStorageRead(GRIMY));
+	}
+
+	@Test
+	public void runePouchCountsOnlyWhenAskedTo()
+	{
+		stock.setInventory(items(RUNE, 100));
+		stock.setRunePouch(Map.of(RUNE, 16_000));
+		assertEquals(100, stock.owned(RUNE));
+		stock.setCountRunePouch(true);
+		assertEquals(16_100, stock.owned(RUNE));
+
+		stock.clear();
+		assertEquals(0, stock.owned(RUNE));
+	}
+
+	@Test
+	public void movingRunesIntoThePouchAtADepositBoxIsNotADeposit()
+	{
+		stock.setCountRunePouch(true);
+		stock.setInventory(items(RUNE, 500));
+		stock.onTick(true);
+		stock.setInventory(items(RUNE, 100));
+		stock.setRunePouch(Map.of(RUNE, 400));
+		assertFalse(stock.onTick(true));
+		assertEquals(500, stock.owned(RUNE));
+	}
+
+	@Test
+	public void emptyingThePouchIntoADepositBoxKeepsTheTotal()
+	{
+		stock.setCountRunePouch(true);
+		stock.setRunePouch(Map.of(RUNE, 400));
+		stock.onTick(true);
+		stock.setRunePouch(Map.of());
+		assertTrue(stock.onTick(true));
+		assertEquals(400, stock.owned(RUNE));
+	}
+
+	@Test
+	public void castingFromThePouchLowersTheTotal()
+	{
+		stock.setCountRunePouch(true);
+		stock.setRunePouch(Map.of(RUNE, 400));
+		stock.onTick(false);
+		stock.setRunePouch(Map.of(RUNE, 399));
+		assertFalse(stock.onTick(false));
+		assertEquals(399, stock.owned(RUNE));
 	}
 }
