@@ -8,9 +8,9 @@ interface TargetActions
 {
 	void addItem(String account);
 
-	void changeTarget(String account, int primaryItemId, int amount);
+	void changeAmount(String account, int itemId, int amount);
 
-	void clearTarget(String account, int primaryItemId);
+	void clearTarget(String account, int itemId);
 
 	void restoreTarget(String account, StockTarget target);
 

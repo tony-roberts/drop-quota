@@ -25,7 +25,6 @@
 package com.dropquota;
 
 import java.awt.event.KeyEvent;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -35,7 +34,6 @@ import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.WorldType;
-import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.ItemQuantityMode;
 import net.runelite.api.widgets.JavaScriptCallback;
 import net.runelite.api.widgets.Widget;
@@ -73,12 +71,9 @@ class ItemSearch extends ChatboxTextInput
 	// Null until the first search
 	private ItemNames names;
 	private boolean namesFromMembersWorld;
-	private boolean shown;
-	private List<ItemMatcher.Candidate> results = List.of();
+	private List<ItemNames.Entry> results = List.of();
 	private int index = -1;
-	private IntConsumer onSelected = itemId ->
-	{
-	};
+	private IntConsumer onSelected;
 
 	@Inject
 	private ItemSearch(ChatboxPanelManager chatboxPanelManager, ClientThread clientThread,
@@ -98,7 +93,8 @@ class ItemSearch extends ChatboxTextInput
 		}));
 	}
 
-	void open(IntConsumer whenSelected)
+	/** Opens the search, or keeps it open if it already is. */
+	void show(IntConsumer whenSelected)
 	{
 		onSelected = whenSelected;
 		if (chatboxPanelManager.getCurrentInput() == this)
@@ -137,13 +133,13 @@ class ItemSearch extends ChatboxTextInput
 		{
 			if (names != loading)
 			{
-				// A newer search started again, or the plugin was turned off
+				// Another load has started, or the names are no longer wanted
 				return true;
 			}
 
 			long start = System.nanoTime();
 			boolean ready = loading.readSlice(this::readItem, () -> System.nanoTime() - start > SLICE_NANOS);
-			if (ready && shown)
+			if (ready)
 			{
 				search();
 				update();
@@ -176,32 +172,15 @@ class ItemSearch extends ChatboxTextInput
 			return;
 		}
 
-		// This list is the same on every world. On free-to-play worlds the game
-		// itself says that members' items cannot be traded.
-		Set<Integer> soldOnExchange = new HashSet<>();
+		// Unlike isTradeable(), this includes members' items on free-to-play worlds
+		Set<Integer> onExchange = new HashSet<>();
 		for (ItemPrice price : itemManager.search(search))
 		{
-			soldOnExchange.add(price.getId());
+			onExchange.add(price.getId());
 		}
-
-		List<ItemMatcher.Candidate> matches = new ArrayList<>();
-		for (ItemNames.Entry item : names.containing(search))
-		{
-			int itemId = item.getItemId();
-			matches.add(new ItemMatcher.Candidate(itemId, item.getName(), rank(item, soldOnExchange),
-				() -> look(itemManager.getItemComposition(itemId))));
-		}
-		results = ItemMatcher.choose(matches, search, MAX_RESULTS);
-	}
-
-	private static int rank(ItemNames.Entry item, Set<Integer> soldOnExchange)
-	{
-		// Coins cannot be sold on the Grand Exchange, so name the real ones here
-		if (soldOnExchange.contains(item.getItemId()) || item.getItemId() == ItemID.COINS)
-		{
-			return 2;
-		}
-		return item.isTradeable() ? 1 : 0;
+		results = ItemMatcher.choose(names.containing(search), search, MAX_RESULTS,
+			item -> ItemMatcher.rank(item, onExchange.contains(item.getItemId())),
+			itemId -> look(itemManager.getItemComposition(itemId)));
 	}
 
 	private static Object look(ItemComposition item)
@@ -213,6 +192,12 @@ class ItemSearch extends ChatboxTextInput
 	@Override
 	protected void update()
 	{
+		if (chatboxPanelManager.getCurrentInput() != this)
+		{
+			// Closed in the meantime, so the chatbox belongs to something else now
+			return;
+		}
+
 		Widget container = chatboxPanelManager.getContainerWidget();
 		container.deleteAllChildren();
 
@@ -348,16 +333,8 @@ class ItemSearch extends ChatboxTextInput
 	}
 
 	@Override
-	protected void open()
-	{
-		shown = true;
-		super.open();
-	}
-
-	@Override
 	protected void close()
 	{
-		shown = false;
 		value("");
 		results = List.of();
 		index = -1;

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
+import lombok.Value;
 
 /**
  * The names of all items, kept so that a search does not have to ask the game
@@ -11,12 +12,13 @@ import java.util.function.IntFunction;
  */
 class ItemNames
 {
+	@Value
 	static class Entry
 	{
-		private final int itemId;
-		private final String name;
-		private final String lowerCaseName;
-		private final boolean tradeable;
+		int itemId;
+		String name;
+		String lowerCaseName;
+		boolean tradeable;
 
 		Entry(int itemId, String name, boolean tradeable)
 		{
@@ -24,21 +26,6 @@ class ItemNames
 			this.name = name;
 			this.lowerCaseName = name.toLowerCase();
 			this.tradeable = tradeable;
-		}
-
-		int getItemId()
-		{
-			return itemId;
-		}
-
-		String getName()
-		{
-			return name;
-		}
-
-		boolean isTradeable()
-		{
-			return tradeable;
 		}
 	}
 
@@ -86,7 +73,7 @@ class ItemNames
 		List<Entry> matches = new ArrayList<>();
 		for (Entry entry : entries)
 		{
-			if (entry.lowerCaseName.contains(search))
+			if (entry.getLowerCaseName().contains(search))
 			{
 				matches.add(entry);
 			}

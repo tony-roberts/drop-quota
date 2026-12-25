@@ -126,7 +126,7 @@ class TargetRow extends JPanel
 		StockTarget stockTarget = status.getTarget();
 		Color color = status.getState() == StockState.STOCKED ? STOCKED : SHORT;
 
-		target = stockTarget.getTarget();
+		target = stockTarget.getAmount();
 		name.setText(stockTarget.getName());
 		name.setToolTipText(stockTarget.getName());
 

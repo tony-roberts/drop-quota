@@ -9,20 +9,20 @@ It is made with ironmen in mind, but works on any account.
 ## How to use it
 
 1. Open your bank, so the plugin can count what you own.
-2. Click **Add item** in the side panel and search for an item, or right-click one in your bank and choose **Set stock target**.
-3. Type how many you want and press Enter. `500`, `10k` and `1.5m` all work, up to 2,147,483,647.
+2. Click the Drop Quota icon in the sidebar, then **Add item**, and search for an item in the chatbox. You can also right-click an item in your bank or group storage and choose **Set stock target**.
+3. Type how many you want and press Enter. `500`, `10k` and `1.5m` all work.
 
-To change a target, click its number in the side panel, type a new one and press Enter. **X** clears it. You can also right-click the item in your bank to edit or clear its target.
+The side panel lists your targets, with the ones you need most at the top. To change one, click its number, type a new one and press Enter. **X** clears it, and **Undo** brings it back for a few seconds. You can also edit or clear a target by right-clicking the item in your bank or group storage.
 
 Each character has its own targets, and so does each separate game mode, such as Leagues.
 
 ## What the markers mean
 
-- `312/500` means you own 312 and want 500. Big numbers are shortened, such as `567K/1M`.
-- `16 more` appears in the bank when both numbers would not fit or would look the same. It is how many you still need.
+- `312/500` means you own 312 and want 500. It shows on loot, in your bank and on the **Take** option. Big numbers are shortened, such as `567K/1M`.
+- `16 more` shows in the bank when both numbers would not fit or would look the same. It is how many you still need.
 - `?/500` means the plugin does not know yet how many are in your bank. Open your bank to count them.
 
-Only your own drops, your group's drops and items that spawn in the world are marked, not other players' drops.
+Your own drops, your group's drops and items that spawn in the world are marked. Other players' drops are not.
 
 ## What it counts
 
@@ -33,11 +33,11 @@ Only your own drops, your group's drops and items that spawn in the world are ma
 
 Not counted: anything you are wearing, anything inside something you carry, such as a rune pouch, herb sack or looting bag, and storage outside your normal bank slots, such as potion storage and the seed vault.
 
-Moving items in or out of group storage changes your count once the game has saved it. What your teammates add or take shows up the next time you open it.
+Changes to group storage count once the game has saved them. What your teammates add or take shows up the next time you open it.
 
 Grimy and clean herbs are separate items, and so is each potion dose and jewellery charge. Monsters drop grimy herbs, so set a target for the grimy one to have those drops marked.
 
-Counts only change while the plugin is running. Anything you do on mobile, in another client or with the plugin turned off is picked up the next time you open your bank in RuneLite.
+Counts only change while the plugin is running. Anything you do on mobile, in another client or with the plugin turned off is picked up the next time you open your bank, or group storage, in RuneLite.
 
 ## Settings
 
@@ -45,7 +45,7 @@ Counts only change while the plugin is running. Anything you do on mobile, in an
 - **Show count on loot:** the count under the tile, with item names when several drops on it are needed. The outline stays either way
 - **Show count on Take:** the count in the right-click menu
 - **Mark items in bank:** the outline and count on items below their target in your bank and group storage
-- **Count group storage:** whether items in group storage count towards your targets
+- **Count group storage:** whether items in group storage count towards your targets and are marked there
 
 ## Privacy
 
