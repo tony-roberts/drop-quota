@@ -2,6 +2,8 @@
 
 A RuneLite plugin that marks loot you are running low on, and goes quiet once you have enough.
 
+<img src="docs/loot.png" width="700" alt="Two herbs outlined on the floor, one labelled Grimy lantadyme 7/100, and a Take option that reads Grimy ranarr weed (5/250)">
+
 Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are marked with an outlined tile and a count like `312/500`, and the item is outlined in your bank and group storage too. When you reach the target the marker disappears, and it comes back by itself if you use some up.
 
 It is made with ironmen in mind, but works on any account.
@@ -14,6 +16,8 @@ It is made with ironmen in mind, but works on any account.
 
 The side panel lists your targets, with the ones you need most at the top. To change one, click its number, type a new one and press Enter. **X** clears it, and **Undo** brings it back for a few seconds. You can also edit or clear a target by right-clicking the item in your bank or group storage.
 
+<img src="docs/panel.png" width="240" alt="The side panel, with the targets that need the most at the top and finished ones in green at the bottom">
+
 Each character has its own targets, and so does each separate game mode, such as Leagues.
 
 ## What the markers mean
@@ -23,6 +27,8 @@ Each character has its own targets, and so does each separate game mode, such as
 - `?/500` means the plugin does not know yet how many are in your bank. Open your bank to count them.
 
 Your own drops, your group's drops and items that spawn in the world are marked. Other players' drops are not.
+
+<img src="docs/bank.png" width="500" alt="Herbs below their target outlined in the bank with their counts, and the right-click options to edit or clear a target">
 
 ## What it counts
 
