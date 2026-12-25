@@ -28,16 +28,24 @@ Your own drops, your group's drops and items that spawn in the world are marked.
 
 - Your bank, as of the last time you opened it
 - Your inventory, including noted items
+- Your rune pouch, normal or divine
+- Your herb sack, normal or silklined. Use **Check** on it once, so the plugin knows what is inside
 - Items put from your inventory into a deposit box since you last opened your bank
 - Group storage, if you are a group ironman, as of the last time you opened it. You can turn this off in the settings
 
-Not counted: anything you are wearing, anything inside something you carry, such as a rune pouch, herb sack or looting bag, and storage outside your normal bank slots, such as potion storage and the seed vault.
+Not counted:
+
+- Anything you are wearing
+- Items inside these containers: looting bag, seed box, gem bag, coal bag, log basket, fish barrel, plank sack, tackle box, bolt pouch, essence pouches, forestry kit, huntsman's kit, master scroll book and Dizana's quiver
+- Storage outside your normal bank slots, such as potion storage and the seed vault
 
 Changes to group storage count once the game has saved them. What your teammates add or take shows up the next time you open it.
 
+The game only says what is in your herb sack when you check it, so in between the plugin follows what you put in and take out. If the count is ever off, such as after losing the herbs when you die, use **Check** again.
+
 Grimy and clean herbs are separate items, and so is each potion dose and jewellery charge. Monsters drop grimy herbs, so set a target for the grimy one to have those drops marked.
 
-Counts only change while the plugin is running. Anything you do on mobile, in another client or with the plugin turned off is picked up the next time you open your bank, or group storage, in RuneLite.
+Counts only change while the plugin is running. Anything you do on mobile, in another client or with the plugin turned off is picked up the next time you open your bank, or group storage, or check your herb sack, in RuneLite. The rune pouch is always up to date.
 
 ## Settings
 
@@ -46,6 +54,8 @@ Counts only change while the plugin is running. Anything you do on mobile, in an
 - **Show count on Take:** the count in the right-click menu
 - **Mark items in bank:** the outline and count on items below their target in your bank and group storage
 - **Count group storage:** whether items in group storage count towards your targets and are marked there
+- **Count rune pouch:** whether runes in your rune pouch count towards your targets
+- **Count herb sack:** whether herbs in your herb sack count towards your targets
 
 ## Privacy
 

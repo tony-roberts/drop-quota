@@ -15,4 +15,6 @@ class StockSnapshot
 	Map<Integer, Integer> bank;
 	Map<Integer, Integer> groupStorage;
 	Map<Integer, Integer> pendingDeposits;
+	// Every herb, because the game only tells when the player checks the sack. Null means not checked yet.
+	Map<Integer, Integer> herbSack;
 }

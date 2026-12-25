@@ -10,6 +10,8 @@ public interface DropQuotaConfig extends Config
 {
 	String GROUP = "dropquota";
 	String COUNT_GROUP_STORAGE = "countGroupStorage";
+	String COUNT_RUNE_POUCH = "countRunePouch";
+	String COUNT_HERB_SACK = "countHerbSack";
 
 	@ConfigItem(
 		keyName = "markerColor",
@@ -62,6 +64,28 @@ public interface DropQuotaConfig extends Config
 		position = 5
 	)
 	default boolean countGroupStorage()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = COUNT_RUNE_POUCH,
+		name = "Count rune pouch",
+		description = "Runes in your rune pouch count towards your targets",
+		position = 6
+	)
+	default boolean countRunePouch()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = COUNT_HERB_SACK,
+		name = "Count herb sack",
+		description = "Herbs in your herb sack count towards your targets. Use Check on it once, so the plugin knows what is inside",
+		position = 7
+	)
+	default boolean countHerbSack()
 	{
 		return true;
 	}
