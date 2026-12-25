@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
@@ -16,6 +17,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
@@ -28,12 +30,13 @@ class TargetRow extends JPanel
 	private final JLabel name = new JLabel();
 	private final JLabel owned = new JLabel();
 	private final JTextField amount = new JTextField();
+	private final JPanel count = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 	private final JLabel problem = new JLabel();
 	private final ProgressLine progress = new ProgressLine();
 	private final IntConsumer onAmount;
 	private int target;
 
-	TargetRow(JLabel icon, IntConsumer onAmount, Runnable onClear)
+	TargetRow(JLabel icon, IntConsumer onAmount, Runnable onEditEnd, Runnable onClear)
 	{
 		this.onAmount = onAmount;
 		setLayout(new BorderLayout(6, 4));
@@ -79,10 +82,10 @@ class TargetRow extends JPanel
 			{
 				// Only Enter saves, so clicking away cannot change a target by accident
 				showTarget();
+				SwingUtilities.invokeLater(onEditEnd);
 			}
 		});
 
-		JPanel count = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 		count.setOpaque(false);
 		count.add(owned);
 		count.add(amount);
@@ -127,7 +130,7 @@ class TargetRow extends JPanel
 		name.setText(stockTarget.getName());
 		name.setToolTipText(stockTarget.getName());
 
-		String have = status.getState() == StockState.UNKNOWN ? "?" : String.format("%,d", status.getOwned());
+		String have = status.getState() == StockState.UNKNOWN ? "?" : exact(status.getOwned());
 		owned.setText(have + " / ");
 		owned.setForeground(color);
 		owned.setToolTipText(status.getState() == StockState.UNKNOWN ? "Open your bank to count this" : null);
@@ -138,6 +141,12 @@ class TargetRow extends JPanel
 		{
 			showTarget();
 		}
+	}
+
+	private static String exact(long number)
+	{
+		// Two numbers in the billions would not fit on the row
+		return number < 1_000_000_000 ? String.format("%,d", number) : ShortNumber.format(number);
 	}
 
 	boolean isEditing()
@@ -167,13 +176,15 @@ class TargetRow extends JPanel
 
 	private void stopEditing()
 	{
-		amount.setFocusable(false);
-		amount.setFocusable(true);
+		// Moving the focus on would put it on the X button, where Space clears the target
+		KeyboardFocusManager.getCurrentKeyboardFocusManager().clearGlobalFocusOwner();
 	}
 
 	private void showTarget()
 	{
 		amount.setText(String.format("%,d", target));
+		// A text field does not ask for more room by itself
+		count.revalidate();
 		problem.setVisible(false);
 	}
 
