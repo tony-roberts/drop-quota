@@ -37,7 +37,7 @@ class StockStatus
 
 	boolean isNeeded()
 	{
-		return target.isEnabled() && state != StockState.STOCKED;
+		return state != StockState.STOCKED;
 	}
 
 	/** 0 means none owned, 1 means the target is reached. */

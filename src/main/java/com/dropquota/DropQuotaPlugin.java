@@ -3,7 +3,6 @@ package com.dropquota;
 import com.google.inject.Provides;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -35,6 +34,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.chatbox.ChatboxInput;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.game.chatbox.ChatboxTextInput;
 import net.runelite.client.plugins.Plugin;
@@ -99,6 +99,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	private boolean snapshotChanged;
 	private boolean depositBoxOpen;
 	private boolean depositBoxClosed;
+	private ChatboxTextInput amountInput;
 
 	private TargetPanel panel;
 	private NavigationButton navigationButton;
@@ -145,7 +146,21 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			switchAccount(null);
 			groundItems.clear();
+			itemSearch.forgetNames();
+			// One step later, in case a box is about to open
+			clientThread.invokeLater(this::closeInput);
 		});
+	}
+
+	/** Closes the search or amount box, but leaves other plugins' boxes alone. */
+	private void closeInput()
+	{
+		ChatboxInput current = chatboxPanelManager.getCurrentInput();
+		if (current != null && (current == itemSearch || current == amountInput))
+		{
+			chatboxPanelManager.close();
+		}
+		amountInput = null;
 	}
 
 	// ---- Characters and saving ----
@@ -416,11 +431,18 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private void askAmount(String forAccount, int itemId)
 	{
+		if (!isActive(forAccount))
+		{
+			// The plugin was turned off or the character changed
+			return;
+		}
+
 		int primary = itemManager.canonicalize(itemId);
 		String name = itemManager.getItemComposition(primary).getMembersName();
 		StockTarget existing = targets.get(primary);
 		String question = "How many " + name + " do you want?<br>" + AmountParser.HELP;
 		ChatboxTextInput input = chatboxPanelManager.openTextInput(question);
+		amountInput = input;
 		input.addCharValidator(AmountParser::isAllowed)
 			.value(existing == null ? "" : Integer.toString(existing.getTarget()))
 			.onChanged(text -> input.prompt(question))
@@ -439,7 +461,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 					StockTarget current = targets.get(primary);
 					targets.put(current != null
 						? current.withTarget(amount)
-						: new StockTarget(name, primary, Set.of(primary), amount, true));
+						: new StockTarget(name, primary, Set.of(primary), amount));
 				});
 				return true;
 			})
@@ -449,9 +471,11 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	@Override
 	public void addItem(String forAccount)
 	{
+		// The click left the keyboard with the side panel, so hand it to the game for typing
+		client.getCanvas().requestFocusInWindow();
 		clientThread.invokeLater(() ->
 		{
-			if (client.getGameState() != GameState.LOGGED_IN)
+			if (client.getGameState() != GameState.LOGGED_IN || !isActive(forAccount))
 			{
 				return;
 			}
@@ -468,19 +492,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			if (target != null)
 			{
 				targets.put(target.withTarget(amount));
-			}
-		});
-	}
-
-	@Override
-	public void setEnabled(String forAccount, int primaryItemId, boolean enabled)
-	{
-		edit(forAccount, () ->
-		{
-			StockTarget target = targets.get(primaryItemId);
-			if (target != null)
-			{
-				targets.put(target.withEnabled(enabled));
 			}
 		});
 	}
@@ -503,12 +514,17 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		edit(forAccount, () -> targets.replaceAll(List.of()));
 	}
 
+	private boolean isActive(String forAccount)
+	{
+		return account != null && account.equals(forAccount);
+	}
+
 	/** Runs a change on the client thread, but only if the same character is still active. */
 	private void edit(String forAccount, Runnable change)
 	{
 		clientThread.invokeLater(() ->
 		{
-			if (account != null && Objects.equals(account, forAccount))
+			if (isActive(forAccount))
 			{
 				change.run();
 				targetsChanged();

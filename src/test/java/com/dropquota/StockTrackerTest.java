@@ -15,7 +15,7 @@ public class StockTrackerTest
 	private static final int GRIMY_PLACEHOLDER = 14_000;
 	private static final int CLEAN = 257;
 
-	private final StockTarget ranarr = new StockTarget("Grimy ranarr weed", GRIMY, Set.of(GRIMY), 500, true);
+	private final StockTarget ranarr = new StockTarget("Grimy ranarr weed", GRIMY, Set.of(GRIMY), 500);
 	private final StockTracker stock = new StockTracker();
 
 	private static int canonical(int itemId)
@@ -47,7 +47,7 @@ public class StockTrackerTest
 	{
 		stock.setBank(items(GRIMY, 250, CLEAN, 40), 1000);
 		assertEquals(250, stock.owned(ranarr));
-		assertEquals(40, stock.owned(new StockTarget("Ranarr weed", CLEAN, Set.of(CLEAN), 500, true)));
+		assertEquals(40, stock.owned(new StockTarget("Ranarr weed", CLEAN, Set.of(CLEAN), 500)));
 	}
 
 	@Test
@@ -123,7 +123,7 @@ public class StockTrackerTest
 	public void targetAddedAfterARestartIsUnknownUntilTheBankOpens()
 	{
 		stock.restore(new StockSnapshot(1234, Map.of(GRIMY, 5, CLEAN, 0), null));
-		StockTarget coins = new StockTarget("Coins", 995, Set.of(995), 1000, true);
+		StockTarget coins = new StockTarget("Coins", 995, Set.of(995), 1000);
 		assertFalse(stock.isBankRead(coins));
 		assertFalse(stock.snapshot(List.of(coins)).getBank().containsKey(995));
 		stock.setBank(items(995, 50), 2000);

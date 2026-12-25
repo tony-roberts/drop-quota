@@ -10,7 +10,7 @@ Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than
 2. Click **Add item** in the side panel, or right-click an item in your bank and choose **Set stock target**.
 3. Type how many you want. `500`, `10k` and `1.5m` all work, up to 2,147,483,647.
 
-In the side panel you can change a target by clicking its number, pause it with the tick box, or clear it with **X**. Each character has its own targets.
+In the side panel you can change a target by clicking its number, or clear it with **X**. Each character has its own targets.
 
 ## What it counts
 

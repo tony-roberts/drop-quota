@@ -199,7 +199,6 @@ class TargetPanel extends PluginPanel
 		itemManager.getImage(itemId).addTo(icon);
 		return new TargetRow(icon,
 			amount -> actions.changeTarget(view.getAccount(), itemId, amount),
-			enabled -> actions.setEnabled(view.getAccount(), itemId, enabled),
 			() -> clear(itemId));
 	}
 

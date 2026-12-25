@@ -8,7 +8,7 @@ import org.junit.Test;
 
 public class PanelViewTest
 {
-	private final StockTarget coins = new StockTarget("Coins", 995, Set.of(995), 1000, true);
+	private final StockTarget coins = new StockTarget("Coins", 995, Set.of(995), 1000);
 
 	private static PanelView view(StockTarget target, long owned, StockState state)
 	{

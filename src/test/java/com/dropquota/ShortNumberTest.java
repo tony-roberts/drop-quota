@@ -17,7 +17,7 @@ public class ShortNumberTest
 	{
 		StockTracker stock = new StockTracker();
 		stock.setBank(Map.of(1, owned), 1000);
-		return TargetEvaluator.evaluate(new StockTarget("Item", 1, Set.of(1), target, true), stock);
+		return TargetEvaluator.evaluate(new StockTarget("Item", 1, Set.of(1), target), stock);
 	}
 
 	@Test

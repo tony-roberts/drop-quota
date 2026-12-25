@@ -101,14 +101,31 @@ class ItemSearch extends ChatboxTextInput
 	void open(IntConsumer whenSelected)
 	{
 		onSelected = whenSelected;
+		if (chatboxPanelManager.getCurrentInput() == this)
+		{
+			// Opening it a second time would stop it from receiving key presses
+			return;
+		}
+
 		// Free-to-play worlds say that members' items cannot be traded
 		boolean members = client.getWorldType().contains(WorldType.MEMBERS);
-		if (names == null || !names.isReady() || namesFromMembersWorld != members)
+		if (!isReady() || namesFromMembersWorld != members)
 		{
 			namesFromMembersWorld = members;
 			loadNames();
 		}
 		build();
+	}
+
+	private boolean isReady()
+	{
+		return names != null && names.isReady();
+	}
+
+	/** Stops loading and frees the names. They are read again when the search is next opened. */
+	void forgetNames()
+	{
+		names = null;
 	}
 
 	/** Reads all item names on the client thread, a little at a time so the game does not freeze. */
@@ -120,7 +137,7 @@ class ItemSearch extends ChatboxTextInput
 		{
 			if (names != loading)
 			{
-				// A newer search started again
+				// A newer search started again, or the plugin was turned off
 				return true;
 			}
 
@@ -154,7 +171,7 @@ class ItemSearch extends ChatboxTextInput
 		index = -1;
 		results = List.of();
 		String search = getValue().trim().toLowerCase();
-		if (search.isEmpty() || !names.isReady())
+		if (search.isEmpty() || !isReady())
 		{
 			return;
 		}
@@ -200,7 +217,7 @@ class ItemSearch extends ChatboxTextInput
 		container.deleteAllChildren();
 
 		Widget prompt = container.createChild(-1, WidgetType.TEXT);
-		prompt.setText(names.isReady() ? getPrompt() : "Loading items...");
+		prompt.setText(isReady() ? getPrompt() : "Loading items...");
 		prompt.setTextColor(0x800000);
 		prompt.setFontId(getFontID());
 		prompt.setOriginalX(0);

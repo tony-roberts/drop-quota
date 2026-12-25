@@ -31,10 +31,9 @@ final class TargetEvaluator
 		return new StockStatus(target, owned, state);
 	}
 
-	/** Shortest first, then stocked targets, then paused ones. */
+	/** Shortest first, then stocked targets. */
 	static final Comparator<StockStatus> SHORTEST_FIRST = Comparator
-		.comparing((StockStatus status) -> !status.getTarget().isEnabled())
-		.thenComparing(status -> status.getState() == StockState.STOCKED)
+		.comparing((StockStatus status) -> status.getState() == StockState.STOCKED)
 		.thenComparingDouble(StockStatus::progress)
 		.thenComparing(status -> status.getTarget().getName());
 
