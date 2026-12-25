@@ -4,55 +4,53 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import com.google.gson.Gson;
-import java.util.Map;
-import java.util.Set;
+import java.util.List;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
+/** Players lose their targets or counts if these texts can no longer be read. */
 public class SavedDataTest
 {
+	private static final String TARGET = "{\"name\":\"Coins\",\"primaryItemId\":995,\"target\":500}";
+	private static final String COUNTS = "{\"bankReadAt\":1234,\"bank\":{\"995\":3},\"groupStorage\":{\"995\":10},\"pendingDeposits\":{\"995\":5}}";
+
 	private final Gson gson = RuneLiteAPI.GSON;
 
 	@Test
-	public void targetSurvivesSavingAndLoading()
+	public void targetFormatStaysTheSame()
 	{
-		StockTarget before = new StockTarget("Dwarf weed", 267, Set.of(217, 267), 500);
-		StockTarget after = gson.fromJson(gson.toJson(before), StockTarget.class);
-		assertTrue(after.isValid());
-		assertTrue(after.getName().equals("Dwarf weed"));
-		assertTrue(after.getItemIds().equals(Set.of(217, 267)));
-		assertEquals(500, after.getTarget());
+		StockTarget target = new StockTarget("Coins", 995, 500);
+		assertEquals(TARGET, gson.toJson(target));
+		assertEquals(target, gson.fromJson(TARGET, StockTarget.class));
 	}
 
 	@Test
-	public void snapshotSurvivesSavingAndLoading()
-	{
-		StockSnapshot after = gson.fromJson(gson.toJson(new StockSnapshot(1234, Map.of(217, 3), Map.of(217, 10), Map.of(217, 5))), StockSnapshot.class);
-		StockTracker stock = new StockTracker();
-		stock.restore(after);
-		assertEquals(StockSnapshot.CURRENT_VERSION, after.getSchemaVersion());
-		StockTarget herb = new StockTarget("Herb", 217, Set.of(217), 5);
-		assertEquals(8, stock.owned(herb));
-		stock.setCountGroupStorage(true);
-		assertEquals(18, stock.owned(herb));
-	}
-
-	@Test
-	public void countsFromBeforeGroupStorageStillLoad()
+	public void countsFormatStaysTheSame()
 	{
 		StockTracker stock = new StockTracker();
 		stock.setCountGroupStorage(true);
-		stock.restore(gson.fromJson("{\"schemaVersion\":1,\"bankReadAt\":5,\"bank\":{\"217\":6}}", StockSnapshot.class));
-		StockTarget herb = new StockTarget("Herb", 217, Set.of(217), 5);
-		assertEquals(6, stock.owned(herb));
-		assertFalse(stock.isGroupStorageRead(herb));
+		stock.restore(gson.fromJson(COUNTS, StockSnapshot.class));
+		assertEquals(18, stock.owned(995));
+		assertEquals(1234, stock.getBankReadAt());
+		assertEquals(COUNTS, gson.toJson(stock.snapshot(List.of(new StockTarget("Coins", 995, 500)))));
 	}
 
 	@Test
 	public void damagedTargetsAreRefused()
 	{
+		assertTrue(gson.fromJson(TARGET, StockTarget.class).isValid());
 		assertFalse(gson.fromJson("{}", StockTarget.class).isValid());
-		assertFalse(gson.fromJson("{\"name\":\"X\",\"itemIds\":[null],\"target\":5}", StockTarget.class).isValid());
-		assertEquals(0, gson.fromJson("{\"bankReadAt\":5}", StockSnapshot.class).getSchemaVersion());
+		assertFalse(gson.fromJson("{\"name\":\"Coins\",\"target\":500}", StockTarget.class).isValid());
+		assertFalse(gson.fromJson("{\"name\":\"Coins\",\"primaryItemId\":995,\"target\":0}", StockTarget.class).isValid());
+	}
+
+	@Test
+	public void damagedCountsAreLeftOut()
+	{
+		StockTracker stock = new StockTracker();
+		stock.restore(gson.fromJson("{\"bank\":{\"995\":null,\"526\":7}}", StockSnapshot.class));
+		assertEquals(0, stock.owned(995));
+		assertFalse(stock.isBankRead(995));
+		assertEquals(7, stock.owned(526));
 	}
 }

@@ -9,7 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -33,18 +32,18 @@ class TargetPanel extends PluginPanel
 	private final TargetActions actions;
 	private final ItemManager itemManager;
 
-	private final JLabel status = new JLabel();
+	private final JLabel statusLine = new JLabel();
 	private final JLabel unknownHint = new JLabel("? = open your bank to count it");
 	private final JLabel groupHint = new JLabel("Open group storage to count it too");
-	private final JButton add = new JButton("Add item");
-	private final JLabel hint = new JLabel();
+	private final JButton addButton = new JButton("Add item");
+	private final JLabel emptyHint = new JLabel("<html><center>No targets yet.<br>Add an item here, or<br>right-click one<br>in your bank.</center></html>");
 	private final JPanel list = new JPanel();
 	private final JPanel undoBar = new JPanel(new BorderLayout(6, 0));
 	private final JLabel undoText = new JLabel();
 	private final JButton clearAll = new JButton("Clear all");
 	private final Map<Integer, TargetRow> rows = new HashMap<>();
 	private final Timer undoTimer = new Timer(UNDO_MILLIS, e -> hideUndo());
-	private final Timer ageTimer = new Timer(AGE_REFRESH_MILLIS, e -> showStatus());
+	private final Timer ageTimer = new Timer(AGE_REFRESH_MILLIS, e -> showStatusLine());
 
 	private PanelView view = PanelView.LOGGED_OUT;
 	private StockTarget cleared;
@@ -64,8 +63,8 @@ class TargetPanel extends PluginPanel
 		JLabel title = new JLabel("Drop Quota");
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(Color.WHITE);
-		status.setFont(FontManager.getRunescapeSmallFont());
-		status.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		statusLine.setFont(FontManager.getRunescapeSmallFont());
+		statusLine.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 
 		JPanel hints = new JPanel(new BorderLayout(0, 4));
 		hints.setOpaque(false);
@@ -78,25 +77,24 @@ class TargetPanel extends PluginPanel
 		}
 		JPanel info = new JPanel(new BorderLayout(0, 4));
 		info.setOpaque(false);
-		info.add(status, BorderLayout.NORTH);
+		info.add(statusLine, BorderLayout.NORTH);
 		info.add(hints, BorderLayout.SOUTH);
 
-		add.setFocusPainted(false);
-		add.setToolTipText("Search for an item in the chatbox");
-		add.addActionListener(e -> actions.addItem(view.getAccount()));
+		addButton.setFocusPainted(false);
+		addButton.setToolTipText("Search for an item in the chatbox");
+		addButton.addActionListener(e -> actions.addItem(view.getAccount()));
 
 		JPanel header = new JPanel(new BorderLayout(0, 6));
 		header.setOpaque(false);
 		header.add(title, BorderLayout.NORTH);
 		header.add(info, BorderLayout.CENTER);
-		header.add(add, BorderLayout.SOUTH);
+		header.add(addButton, BorderLayout.SOUTH);
 		add(header, BorderLayout.NORTH);
 
-		hint.setFont(FontManager.getRunescapeSmallFont());
-		hint.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-		hint.setHorizontalAlignment(SwingConstants.CENTER);
-		hint.setAlignmentX(Component.LEFT_ALIGNMENT);
-		hint.setText("<html><center>No targets yet.<br>Add an item here, or<br>right-click one<br>in your bank.</center></html>");
+		emptyHint.setFont(FontManager.getRunescapeSmallFont());
+		emptyHint.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		emptyHint.setHorizontalAlignment(SwingConstants.CENTER);
+		emptyHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
 		list.setOpaque(false);
 		add(list, BorderLayout.CENTER);
@@ -121,7 +119,7 @@ class TargetPanel extends PluginPanel
 		footer.add(clearAll, BorderLayout.SOUTH);
 		add(footer, BorderLayout.SOUTH);
 
-		showView(PanelView.LOGGED_OUT);
+		update();
 	}
 
 	void start()
@@ -137,22 +135,30 @@ class TargetPanel extends PluginPanel
 
 	void showView(PanelView newView)
 	{
-		if (!Objects.equals(view.getAccount(), newView.getAccount()))
+		if (newView.equals(view))
+		{
+			// Most changes are to items without a target
+			return;
+		}
+
+		if (!Objects.equals(newView.getAccount(), view.getAccount()))
 		{
 			// A different character: start again
 			hideUndo();
 			rows.clear();
-			list.removeAll();
 			shownOrder = null;
 		}
 		view = newView;
+		update();
+	}
 
-		boolean loggedIn = view.getAccount() != null;
-		add.setEnabled(loggedIn);
+	private void update()
+	{
+		addButton.setEnabled(view.getAccount() != null);
 		unknownHint.setVisible(view.hasUnknown());
 		groupHint.setVisible(view.isGroupStorageUnread());
 		clearAll.setVisible(!view.getStatuses().isEmpty());
-		showStatus();
+		showStatusLine();
 		showRows();
 	}
 
@@ -160,39 +166,32 @@ class TargetPanel extends PluginPanel
 	{
 		List<Integer> order = new ArrayList<>();
 		boolean editing = false;
-		for (StockStatus stock : view.getStatuses())
+		for (StockStatus status : view.getStatuses())
 		{
-			int itemId = stock.getTarget().getPrimaryItemId();
+			int itemId = status.getTarget().getItemId();
 			order.add(itemId);
 			TargetRow row = rows.computeIfAbsent(itemId, this::createRow);
-			row.update(stock);
+			row.update(status);
 			editing |= row.isEditing();
 		}
+		rows.keySet().retainAll(order);
 
-		if (order.equals(shownOrder))
+		boolean sameTargets = shownOrder != null && rows.keySet().equals(new HashSet<>(shownOrder));
+		if (order.equals(shownOrder) || editing && sameTargets)
 		{
-			// The rows are already in place, and have been updated
-			return;
-		}
-
-		Set<Integer> current = new HashSet<>(order);
-		boolean sameRows = rows.keySet().equals(current);
-		rows.keySet().retainAll(current);
-		if (editing && sameRows && list.getComponentCount() >= current.size())
-		{
-			// Moving rows would interrupt typing, so sort when the editing ends
+			// Moving rows would interrupt typing, so that waits until the editing ends
 			return;
 		}
 
 		shownOrder = order;
 		list.removeAll();
-		if (view.getAccount() != null && current.isEmpty())
+		if (view.getAccount() != null && order.isEmpty())
 		{
-			list.add(hint);
+			list.add(emptyHint);
 		}
-		for (StockStatus stock : view.getStatuses())
+		for (int itemId : order)
 		{
-			TargetRow row = rows.get(stock.getTarget().getPrimaryItemId());
+			TargetRow row = rows.get(itemId);
 			row.setAlignmentX(Component.LEFT_ALIGNMENT);
 			list.add(row);
 			list.add(Box.createVerticalStrut(5));
@@ -207,23 +206,22 @@ class TargetPanel extends PluginPanel
 		icon.setHorizontalAlignment(SwingConstants.CENTER);
 		itemManager.getImage(itemId).addTo(icon);
 		return new TargetRow(icon,
-			amount -> actions.changeTarget(view.getAccount(), itemId, amount),
+			amount -> actions.changeAmount(view.getAccount(), itemId, amount),
 			this::showRows,
 			() -> clear(itemId));
 	}
 
 	private void clear(int itemId)
 	{
-		for (StockStatus stock : view.getStatuses())
+		for (StockStatus status : view.getStatuses())
 		{
-			if (stock.getTarget().getPrimaryItemId() == itemId)
+			if (status.getTarget().getItemId() == itemId)
 			{
-				cleared = stock.getTarget();
+				cleared = status.getTarget();
 				undoText.setText("Cleared " + cleared.getName());
 				undoBar.setVisible(true);
 				undoTimer.restart();
 				actions.clearTarget(view.getAccount(), itemId);
-				return;
 			}
 		}
 	}
@@ -260,19 +258,19 @@ class TargetPanel extends PluginPanel
 		}
 	}
 
-	private void showStatus()
+	private void showStatusLine()
 	{
 		if (view.getAccount() == null)
 		{
-			status.setText("Log in to see your targets");
+			statusLine.setText("Log in to see your targets");
 		}
 		else if (view.getBankReadAt() == 0)
 		{
-			status.setText("Open your bank to start counting");
+			statusLine.setText("Open your bank to start counting");
 		}
 		else
 		{
-			status.setText("Bank read " + age(System.currentTimeMillis() - view.getBankReadAt()));
+			statusLine.setText("Bank read " + age(System.currentTimeMillis() - view.getBankReadAt()));
 		}
 	}
 

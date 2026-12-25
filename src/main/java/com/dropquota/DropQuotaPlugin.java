@@ -1,14 +1,16 @@
 package com.dropquota;
 
 import com.google.inject.Provides;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
+import lombok.AccessLevel;
+import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
-import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.ItemLayer;
 import net.runelite.api.MenuAction;
@@ -27,7 +29,6 @@ import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
-import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
@@ -39,9 +40,6 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.chatbox.ChatboxInput;
-import net.runelite.client.game.chatbox.ChatboxPanelManager;
-import net.runelite.client.game.chatbox.ChatboxTextInput;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
@@ -57,6 +55,9 @@ import net.runelite.client.util.Text;
 )
 public class DropQuotaPlugin extends Plugin implements TargetActions
 {
+	// The varbit is 4, 5 or 6 for the different kinds of group ironman
+	private static final int GROUP_IRONMAN = 4;
+
 	@Inject
 	private Client client;
 
@@ -73,16 +74,13 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	private ClientToolbar clientToolbar;
 
 	@Inject
-	private ChatboxPanelManager chatboxPanelManager;
-
-	@Inject
-	private ItemSearch itemSearch;
-
-	@Inject
 	private ConfigManager configManager;
 
 	@Inject
 	private AccountStorage storage;
+
+	@Inject
+	private ChatboxPrompts prompts;
 
 	@Inject
 	private LootOverlay lootOverlay;
@@ -96,30 +94,18 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	// Everything below is only used on the client thread, except the panel and its button
 	private final StockTracker stock = new StockTracker();
 	private final GroupStorageSession groupSession = new GroupStorageSession();
-	private final TargetStore targets = new TargetStore();
+	// Item id to target, in the order they were added
+	private final Map<Integer, StockTarget> targets = new LinkedHashMap<>();
+	@Getter(AccessLevel.PACKAGE)
 	private final GroundItemTracker<WorldPoint, ItemLayer> groundItems = new GroundItemTracker<>();
+	// Item id to how its target is doing
+	@Getter(AccessLevel.PACKAGE)
 	private Map<Integer, StockStatus> statuses = Map.of();
+	// The RuneScape profile of the active character, or null when there is none
 	private String account;
-	// What the panel was last given, or null for a new panel
-	private PanelView lastView;
-	private boolean snapshotChanged;
-	private boolean depositBoxOpen;
-	private boolean depositBoxClosed;
-	private boolean groupStorageSaved;
-	private ChatboxTextInput amountInput;
 
 	private TargetPanel panel;
 	private NavigationButton navigationButton;
-
-	GroundItemTracker<WorldPoint, ItemLayer> getGroundItems()
-	{
-		return groundItems;
-	}
-
-	Map<Integer, StockStatus> getStatuses()
-	{
-		return statuses;
-	}
 
 	@Override
 	protected void startUp()
@@ -135,11 +121,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		clientToolbar.addNavigation(navigationButton);
 		overlayManager.add(lootOverlay);
 		overlayManager.add(bankOverlay);
-		clientThread.invokeLater(() ->
-		{
-			lastView = null;
-			switchAccount(configManager.getRSProfileKey());
-		});
+		clientThread.invokeLater(() -> switchAccount(configManager.getRSProfileKey()));
 	}
 
 	@Override
@@ -153,27 +135,12 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			switchAccount(null);
 			groundItems.clear();
-			itemSearch.forgetNames();
-			// The box can be closed while the plugin is off, and it would never hear about it
-			depositBoxOpen = false;
-			depositBoxClosed = false;
-			// Queued separately, so that a box which is already waiting to open is closed too
-			clientThread.invokeLater(this::closeInput);
+			// Queued separately, so that a prompt which is already waiting to open is closed too
+			clientThread.invokeLater(prompts::close);
 		});
 	}
 
-	/** Closes the search or amount box, but leaves other plugins' boxes alone. */
-	private void closeInput()
-	{
-		ChatboxInput current = chatboxPanelManager.getCurrentInput();
-		if (current != null && (current == itemSearch || current == amountInput))
-		{
-			chatboxPanelManager.close();
-		}
-		amountInput = null;
-	}
-
-	// ---- Characters and saving ----
+	// ---- Characters ----
 
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
@@ -181,18 +148,17 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		clientThread.invoke(() -> switchAccount(event.getNewProfile()));
 	}
 
-	/** Saves the old character, clears everything, and only then loads the new one. */
+	/** Forgets everything about the old character before loading the new one. */
 	private void switchAccount(String newAccount)
 	{
-		saveSnapshot();
 		stock.clear();
-		forgetGroupSession();
-		targets.replaceAll(List.of());
+		groupSession.reset();
+		targets.clear();
 
 		account = newAccount;
 		if (account != null)
 		{
-			targets.replaceAll(storage.loadTargets(account));
+			storage.loadTargets(account).forEach(target -> targets.put(target.getItemId(), target));
 			StockSnapshot snapshot = storage.loadSnapshot(account);
 			if (snapshot != null)
 			{
@@ -204,154 +170,22 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	}
 
 	@Subscribe
-	public void onGameTick(GameTick event)
+	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (stock.onTick(depositBoxOpen))
+		switch (event.getGameState())
 		{
-			snapshotChanged = true;
-			refresh();
+			case LOGGED_IN:
+				readInventory();
+				refresh();
+				break;
+			case HOPPING:
+			case LOGIN_SCREEN:
+				stock.leaveWorld();
+				// Anything that was not saved is gone
+				groupSession.reset();
+				refresh();
+				break;
 		}
-		// Items can still leave the inventory in the tick that the box closes
-		depositBoxOpen &= !depositBoxClosed;
-		depositBoxClosed = false;
-		followGroupStorage();
-		saveSnapshot();
-	}
-
-	private void saveSnapshot()
-	{
-		if (snapshotChanged && account != null)
-		{
-			storage.saveSnapshot(account, stock.snapshot(targets.getAll()));
-		}
-		snapshotChanged = false;
-	}
-
-	private void targetsChanged()
-	{
-		storage.saveTargets(account, targets.getAll());
-		snapshotChanged = true;
-		refresh();
-	}
-
-	/** Works out every status again and passes them to the overlay and the panel. */
-	private void refresh()
-	{
-		stock.setCountGroupStorage(config.countGroupStorage());
-		List<StockStatus> sorted = TargetEvaluator.evaluateSorted(targets.getAll(), stock);
-		statuses = TargetEvaluator.byItemId(sorted);
-
-		PanelView view = PanelView.LOGGED_OUT;
-		if (account != null && client.getGameState() != GameState.LOGIN_SCREEN)
-		{
-			Player player = client.getLocalPlayer();
-			String name = player == null ? null : player.getName();
-			view = new PanelView(account, name, stock.getBankReadAt(), isGroupStorageUnread(), sorted);
-		}
-		if (lastView == null || !view.sameAs(lastView))
-		{
-			// Most changes are to items without a target, and those do not need to redraw the panel
-			lastView = view;
-			PanelView newView = view;
-			SwingUtilities.invokeLater(() -> panel.showView(newView));
-		}
-	}
-
-	// ---- Counting ----
-
-	@Subscribe
-	public void onItemContainerChanged(ItemContainerChanged event)
-	{
-		if (event.getContainerId() == InventoryID.BANK)
-		{
-			stock.setBank(countItems(event.getItemContainer()), System.currentTimeMillis());
-			snapshotChanged = true;
-			refresh();
-		}
-		else if (event.getContainerId() == InventoryID.INV)
-		{
-			stock.setInventory(countItems(event.getItemContainer()));
-			refresh();
-		}
-		else if (event.getContainerId() == InventoryID.INV_GROUP_TEMP)
-		{
-			Map<Integer, Integer> contents = countItems(event.getItemContainer());
-			// Nothing can also mean that it has not been filled in yet
-			if (!contents.isEmpty())
-			{
-				showGroupStorage(contents);
-			}
-		}
-	}
-
-	@Subscribe
-	public void onScriptPostFired(ScriptPostFired event)
-	{
-		// The game has drawn group storage, so it is filled in by now, even if it is empty
-		if (event.getScriptId() == ScriptID.GROUP_IRONMAN_STORAGE_BUILD && isGroupStorageOpen())
-		{
-			ItemContainer container = client.getItemContainer(InventoryID.INV_GROUP_TEMP);
-			if (container != null)
-			{
-				showGroupStorage(countItems(container));
-			}
-		}
-	}
-
-	private void showGroupStorage(Map<Integer, Integer> contents)
-	{
-		if (groupSession.show(contents, isGroupStorageOpen()))
-		{
-			setGroupStorage(contents);
-		}
-	}
-
-	private void setGroupStorage(Map<Integer, Integer> contents)
-	{
-		stock.setGroupStorage(contents);
-		snapshotChanged = true;
-		refresh();
-	}
-
-	private void followGroupStorage()
-	{
-		if (groupSession.isActive())
-		{
-			Widget message = client.getWidget(InterfaceID.LoadingIconModal.TEXT);
-			boolean saving = groupStorageSaved || message != null && !message.isHidden() && isSaveMessage(message);
-			Map<Integer, Integer> saved = groupSession.onTick(isGroupStorageOpen(), saving);
-			if (saved != null)
-			{
-				setGroupStorage(saved);
-			}
-		}
-		groupStorageSaved = false;
-	}
-
-	private void forgetGroupSession()
-	{
-		groupSession.reset();
-		groupStorageSaved = false;
-	}
-
-	private boolean isGroupStorageOpen()
-	{
-		Widget items = client.getWidget(InterfaceID.SharedBank.ITEMS);
-		return items != null && !items.isHidden();
-	}
-
-	/** The game uses the same message box for "Loading..." and "Saving...". */
-	private static boolean isSaveMessage(Widget message)
-	{
-		return message.getText() != null && message.getText().toLowerCase().contains("saving");
-	}
-
-	/** Whether a group ironman still has to open group storage for some target. */
-	private boolean isGroupStorageUnread()
-	{
-		// 4 to 6 are the kinds of group ironman
-		return config.countGroupStorage() && client.getVarbitValue(VarbitID.IRONMAN) >= 4
-			&& !targets.getAll().stream().allMatch(stock::isGroupStorageRead);
 	}
 
 	@Subscribe
@@ -363,61 +197,81 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		}
 	}
 
-	@Subscribe
-	public void onWidgetLoaded(WidgetLoaded event)
+	private void targetsChanged()
 	{
-		if (event.getGroupId() == InterfaceID.BANK_DEPOSITBOX)
-		{
-			depositBoxOpen = true;
-			depositBoxClosed = false;
-		}
+		storage.saveTargets(account, targets.values());
+		countsChanged();
 	}
 
-	@Subscribe
-	public void onWidgetClosed(WidgetClosed event)
+	/** Call when the bank, group storage or deposits were counted. The inventory can always be read again. */
+	private void countsChanged()
 	{
-		if (event.getGroupId() == InterfaceID.BANK_DEPOSITBOX && event.isUnload())
+		if (account != null)
 		{
-			depositBoxClosed = true;
+			storage.saveSnapshot(account, stock.snapshot(targets.values()));
 		}
-		else if (event.getGroupId() == InterfaceID.LOADING_ICON_MODAL)
-		{
-			// It can come and go between two game ticks
-			Widget message = client.getWidget(InterfaceID.LoadingIconModal.TEXT);
-			groupStorageSaved |= message != null && isSaveMessage(message);
-		}
+		refresh();
 	}
 
-	@Subscribe
-	public void onGameStateChanged(GameStateChanged event)
+	/** Works out every status again and passes them to the overlays and the panel. */
+	private void refresh()
 	{
-		if (event.getGameState() == GameState.LOGGED_IN)
+		stock.setCountGroupStorage(config.countGroupStorage());
+		List<StockStatus> sorted = TargetEvaluator.evaluateAll(targets.values(), stock);
+		statuses = sorted.stream().collect(Collectors.toMap(status -> status.getTarget().getItemId(), status -> status));
+
+		PanelView view = makeView(sorted);
+		SwingUtilities.invokeLater(() -> panel.showView(view));
+	}
+
+	private PanelView makeView(List<StockStatus> sorted)
+	{
+		if (account == null || client.getGameState() == GameState.LOGIN_SCREEN)
 		{
-			readInventory();
-			refresh();
+			return PanelView.LOGGED_OUT;
 		}
-		else if (event.getGameState() == GameState.LOGIN_SCREEN)
+		Player player = client.getLocalPlayer();
+		String name = player == null ? null : player.getName();
+		return new PanelView(account, name, stock.getBankReadAt(), isGroupStorageUnread(), sorted);
+	}
+
+	/** Whether a group ironman still has to open group storage for some target. */
+	private boolean isGroupStorageUnread()
+	{
+		return config.countGroupStorage() && client.getVarbitValue(VarbitID.IRONMAN) >= GROUP_IRONMAN
+			&& !targets.keySet().stream().allMatch(stock::isGroupStorageRead);
+	}
+
+	// ---- Counting ----
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged event)
+	{
+		switch (event.getContainerId())
 		{
-			depositBoxOpen = false;
-			forgetGroupSession();
-			refresh();
-		}
-		else if (event.getGameState() == GameState.HOPPING)
-		{
-			// Anything that was not saved is gone
-			forgetGroupSession();
+			case InventoryID.INV:
+				stock.setInventory(countItems(event.getItemContainer()));
+				refresh();
+				break;
+			case InventoryID.BANK:
+				stock.setBank(countItems(event.getItemContainer()), System.currentTimeMillis());
+				countsChanged();
+				break;
+			case InventoryID.INV_GROUP_TEMP:
+				Map<Integer, Integer> counts = countItems(event.getItemContainer());
+				// Nothing can also mean that it has not been filled in yet
+				if (!counts.isEmpty())
+				{
+					showGroupStorage(counts);
+				}
+				break;
 		}
 	}
 
 	private void readInventory()
 	{
-		if (client.getGameState() != GameState.LOGGED_IN)
-		{
-			return;
-		}
-
 		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
-		if (inventory != null)
+		if (client.getGameState() == GameState.LOGGED_IN && inventory != null)
 		{
 			stock.setInventory(countItems(inventory));
 		}
@@ -425,20 +279,82 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 	private Map<Integer, Integer> countItems(ItemContainer container)
 	{
-		Item[] items = container.getItems();
-		int[] itemIds = new int[items.length];
-		int[] quantities = new int[items.length];
-		for (int i = 0; i < items.length; i++)
-		{
-			itemIds[i] = items[i].getId();
-			quantities[i] = items[i].getQuantity();
-		}
-		return StockTracker.tally(itemIds, quantities, itemManager::canonicalize, this::isPlaceholder);
+		return StockTracker.tally(container.getItems(), itemManager::canonicalize,
+			itemId -> itemManager.getItemComposition(itemId).getPlaceholderTemplateId() != -1);
 	}
 
-	private boolean isPlaceholder(int itemId)
+	@Subscribe
+	public void onGameTick(GameTick event)
 	{
-		return itemManager.getItemComposition(itemId).getPlaceholderTemplateId() != -1;
+		if (stock.onTick(isVisible(InterfaceID.BankDepositbox.INVENTORY)))
+		{
+			countsChanged();
+		}
+
+		if (groupSession.isActive())
+		{
+			if (isVisible(InterfaceID.LoadingIconModal.TEXT))
+			{
+				checkSaveMessage();
+			}
+			Map<Integer, Integer> saved = groupSession.onTick(isVisible(InterfaceID.SharedBank.ITEMS));
+			if (saved != null)
+			{
+				stock.setGroupStorage(saved);
+				countsChanged();
+			}
+		}
+	}
+
+	private boolean isVisible(int componentId)
+	{
+		Widget widget = client.getWidget(componentId);
+		return widget != null && !widget.isHidden();
+	}
+
+	// ---- Group storage ----
+
+	@Subscribe
+	public void onScriptPostFired(ScriptPostFired event)
+	{
+		// The game has drawn group storage, so it is filled in by now, even if it is empty
+		if (event.getScriptId() == ScriptID.GROUP_IRONMAN_STORAGE_BUILD && isVisible(InterfaceID.SharedBank.ITEMS))
+		{
+			ItemContainer container = client.getItemContainer(InventoryID.INV_GROUP_TEMP);
+			if (container != null)
+			{
+				showGroupStorage(countItems(container));
+			}
+		}
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
+	{
+		if (event.getGroupId() == InterfaceID.LOADING_ICON_MODAL)
+		{
+			// It can come and go between two game ticks
+			checkSaveMessage();
+		}
+	}
+
+	private void showGroupStorage(Map<Integer, Integer> contents)
+	{
+		if (groupSession.show(contents, isVisible(InterfaceID.SharedBank.ITEMS)))
+		{
+			stock.setGroupStorage(contents);
+			countsChanged();
+		}
+	}
+
+	/** The game uses the same message box for "Loading..." and "Saving...". */
+	private void checkSaveMessage()
+	{
+		Widget message = client.getWidget(InterfaceID.LoadingIconModal.TEXT);
+		if (message != null && message.getText() != null && message.getText().toLowerCase().contains("saving"))
+		{
+			groupSession.saving();
+		}
 	}
 
 	// ---- Items on the ground ----
@@ -498,7 +414,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 
 		String menuAccount = account;
 		int itemId = itemManager.canonicalize(event.getItemId());
-		boolean tracked = targets.get(itemId) != null;
+		boolean tracked = targets.containsKey(itemId);
 		if (tracked)
 		{
 			addBankOption(event, "Clear stock target", () -> clearTarget(menuAccount, itemId));
@@ -542,45 +458,6 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			.onClick(entry -> onClick.run());
 	}
 
-	private void askAmount(String forAccount, int itemId)
-	{
-		if (!isActive(forAccount))
-		{
-			// The plugin was turned off or the character changed
-			return;
-		}
-
-		int primary = itemManager.canonicalize(itemId);
-		String name = itemManager.getItemComposition(primary).getMembersName();
-		StockTarget existing = targets.get(primary);
-		String question = "How many " + name + " do you want?<br>" + AmountParser.HELP;
-		ChatboxTextInput input = chatboxPanelManager.openTextInput(question);
-		amountInput = input;
-		input.addCharValidator(AmountParser::isAllowed)
-			.value(existing == null ? "" : Integer.toString(existing.getTarget()))
-			.onChanged(text -> input.prompt(question))
-			.onDone(text ->
-			{
-				String problem = AmountParser.problem(text);
-				if (problem != null)
-				{
-					// Keeps the box open so the number can be corrected
-					input.prompt("<col=ff0000>" + problem + "</col><br>" + AmountParser.HELP);
-					return false;
-				}
-				int amount = AmountParser.parse(text);
-				edit(forAccount, () ->
-				{
-					StockTarget current = targets.get(primary);
-					targets.put(current != null
-						? current.withTarget(amount)
-						: new StockTarget(name, primary, Set.of(primary), amount));
-				});
-				return true;
-			})
-			.build();
-	}
-
 	@Override
 	public void addItem(String forAccount)
 	{
@@ -588,43 +465,47 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		client.getCanvas().requestFocusInWindow();
 		clientThread.invokeLater(() ->
 		{
-			if (client.getGameState() != GameState.LOGGED_IN || !isActive(forAccount))
+			if (isActive(forAccount) && client.getGameState() == GameState.LOGGED_IN)
 			{
-				return;
+				prompts.askItem(itemId -> clientThread.invokeLater(() -> askAmount(forAccount, itemId)));
 			}
-			itemSearch.open(itemId -> clientThread.invokeLater(() -> askAmount(forAccount, itemId)));
 		});
 	}
 
-	@Override
-	public void changeTarget(String forAccount, int primaryItemId, int amount)
+	private void askAmount(String forAccount, int itemId)
 	{
-		edit(forAccount, () ->
+		if (isActive(forAccount))
 		{
-			StockTarget target = targets.get(primaryItemId);
-			if (target != null)
-			{
-				targets.put(target.withTarget(amount));
-			}
-		});
+			String name = itemManager.getItemComposition(itemId).getMembersName();
+			StockTarget existing = targets.get(itemId);
+			prompts.askAmount(name, existing == null ? "" : Integer.toString(existing.getAmount()),
+				amount -> edit(forAccount, () -> targets.put(itemId, new StockTarget(name, itemId, amount))));
+		}
 	}
 
 	@Override
-	public void clearTarget(String forAccount, int primaryItemId)
+	public void changeAmount(String forAccount, int itemId, int amount)
 	{
-		edit(forAccount, () -> targets.remove(primaryItemId));
+		edit(forAccount, () -> targets.computeIfPresent(itemId, (id, old) -> new StockTarget(old.getName(), id, amount)));
+	}
+
+	@Override
+	public void clearTarget(String forAccount, int itemId)
+	{
+		edit(forAccount, () -> targets.remove(itemId));
 	}
 
 	@Override
 	public void restoreTarget(String forAccount, StockTarget target)
 	{
-		edit(forAccount, () -> targets.put(target));
+		// The item can have a new target by now, which is the one to keep
+		edit(forAccount, () -> targets.putIfAbsent(target.getItemId(), target));
 	}
 
 	@Override
 	public void clearAll(String forAccount)
 	{
-		edit(forAccount, () -> targets.replaceAll(List.of()));
+		edit(forAccount, targets::clear);
 	}
 
 	private boolean isActive(String forAccount)

@@ -14,16 +14,16 @@ public class GroupStorageSessionTest
 	private void open(Map<Integer, Integer> contents)
 	{
 		assertTrue(session.show(contents, true));
-		assertNull(session.onTick(true, false));
+		assertNull(session.onTick(true));
 	}
 
 	@Test
-	public void theFirstTickIsWhatWasSaved()
+	public void contentsShownWhileOpeningAreTheSavedOnes()
 	{
 		// An old copy can be sent just before the fresh one
 		assertTrue(session.show(Map.of(207, 1), true));
 		assertTrue(session.show(Map.of(207, 100), true));
-		assertNull(session.onTick(true, false));
+		assertNull(session.onTick(true));
 		assertFalse(session.show(Map.of(207, 50), true));
 	}
 
@@ -32,8 +32,9 @@ public class GroupStorageSessionTest
 	{
 		open(Map.of(207, 100));
 		assertFalse(session.show(Map.of(207, 128), true));
-		assertNull(session.onTick(true, false));
-		assertEquals(Map.of(207, 128), session.onTick(true, true));
+		assertNull(session.onTick(true));
+		session.saving();
+		assertEquals(Map.of(207, 128), session.onTick(true));
 	}
 
 	@Test
@@ -41,9 +42,10 @@ public class GroupStorageSessionTest
 	{
 		open(Map.of(207, 100));
 		session.show(Map.of(), true);
-		assertNull(session.onTick(false, false));
-		assertNull(session.onTick(false, false));
-		assertEquals(Map.of(), session.onTick(false, true));
+		assertNull(session.onTick(false));
+		assertNull(session.onTick(false));
+		session.saving();
+		assertEquals(Map.of(), session.onTick(false));
 	}
 
 	@Test
@@ -53,10 +55,11 @@ public class GroupStorageSessionTest
 		session.show(Map.of(207, 128), true);
 		for (int i = 0; i < 6; i++)
 		{
-			assertNull(session.onTick(false, false));
+			assertNull(session.onTick(false));
 		}
 		assertFalse(session.isActive());
-		assertNull(session.onTick(false, true));
+		session.saving();
+		assertNull(session.onTick(false));
 	}
 
 	@Test
