@@ -102,6 +102,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	// Item id to how its target is doing
 	@Getter(AccessLevel.PACKAGE)
 	private Map<Integer, StockStatus> statuses = Map.of();
+	private boolean refreshNeeded;
 	// The RuneScape profile of the active character, or null when there is none
 	private String account;
 
@@ -202,6 +203,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 	{
 		storage.saveTargets(account, targets.values());
 		countsChanged();
+		refresh();
 	}
 
 	/** Call when the bank, group storage or deposits were counted. The inventory can always be read again. */
@@ -211,12 +213,13 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			storage.saveSnapshot(account, stock.snapshot(targets.values()));
 		}
-		refresh();
+		refreshNeeded = true;
 	}
 
 	/** Works out every status again and passes them to the overlays and the panel. */
 	private void refresh()
 	{
+		refreshNeeded = false;
 		stock.setCountGroupStorage(config.countGroupStorage());
 		List<StockStatus> sorted = TargetEvaluator.evaluateAll(targets.values(), stock);
 		statuses = sorted.stream().collect(Collectors.toMap(status -> status.getTarget().getItemId(), status -> status));
@@ -252,7 +255,7 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 		{
 			case InventoryID.INV:
 				stock.setInventory(countItems(event.getItemContainer()));
-				refresh();
+				refreshNeeded = true;
 				break;
 			case InventoryID.BANK:
 				stock.setBank(countItems(event.getItemContainer()), System.currentTimeMillis());
@@ -304,6 +307,13 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 				stock.setGroupStorage(saved);
 				countsChanged();
 			}
+		}
+
+		// The game reports the inventory and the bank one after the other, so a withdrawn
+		// item is in both for a moment. By now it has reported everything for this tick.
+		if (refreshNeeded)
+		{
+			refresh();
 		}
 	}
 
