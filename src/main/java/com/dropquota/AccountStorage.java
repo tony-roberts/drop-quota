@@ -36,7 +36,7 @@ class AccountStorage
 			{
 				if (target != null && target.isValid())
 				{
-					valid.add(target.withPrimaryOnly());
+					valid.add(target);
 				}
 			}
 		}
