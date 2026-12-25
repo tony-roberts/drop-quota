@@ -122,7 +122,7 @@ public class StockTrackerTest
 	@Test
 	public void targetAddedAfterARestartIsUnknownUntilTheBankOpens()
 	{
-		stock.restore(new StockSnapshot(1234, Map.of(GRIMY, 5, CLEAN, 0), null));
+		stock.restore(new StockSnapshot(1234, Map.of(GRIMY, 5, CLEAN, 0), null, null));
 		StockTarget coins = new StockTarget("Coins", 995, Set.of(995), 1000);
 		assertFalse(stock.isBankRead(coins));
 		assertFalse(stock.snapshot(List.of(coins)).getBank().containsKey(995));
@@ -152,5 +152,31 @@ public class StockTrackerTest
 		stock.setInventory(items(GRIMY, 27));
 		assertFalse(stock.onTick(false));
 		assertEquals(27, stock.owned(ranarr));
+	}
+
+	@Test
+	public void groupStorageCountsOnlyWhenAskedTo()
+	{
+		stock.setBank(items(GRIMY, 100), 1000);
+		stock.setGroupStorage(items(GRIMY, 250));
+		assertEquals(100, stock.owned(ranarr));
+		stock.setCountGroupStorage(true);
+		assertEquals(350, stock.owned(ranarr));
+	}
+
+	@Test
+	public void groupStorageSurvivesARestartButNotAnotherCharacter()
+	{
+		stock.setCountGroupStorage(true);
+		stock.setGroupStorage(items(GRIMY, 250));
+		StockSnapshot saved = stock.snapshot(List.of(ranarr));
+
+		stock.clear();
+		assertEquals(0, stock.owned(ranarr));
+		assertFalse(stock.isGroupStorageRead(ranarr));
+
+		stock.restore(saved);
+		assertEquals(250, stock.owned(ranarr));
+		assertTrue(stock.isGroupStorageRead(ranarr));
 	}
 }
