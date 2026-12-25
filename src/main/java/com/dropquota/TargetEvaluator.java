@@ -62,14 +62,23 @@ final class TargetEvaluator
 	/** The needed items among these, furthest below target first. Usually empty. */
 	static List<StockStatus> needed(Collection<Integer> itemIds, Map<Integer, StockStatus> statuses)
 	{
-		List<StockStatus> needed = new ArrayList<>();
+		// Runs for every pile on every frame, so a list is only made when there is something to put in it
+		List<StockStatus> needed = null;
 		for (int itemId : itemIds)
 		{
 			StockStatus status = statuses.get(itemId);
 			if (status != null && status.isNeeded())
 			{
+				if (needed == null)
+				{
+					needed = new ArrayList<>();
+				}
 				needed.add(status);
 			}
+		}
+		if (needed == null)
+		{
+			return List.of();
 		}
 		needed.sort(SHORTEST_FIRST);
 		return needed;

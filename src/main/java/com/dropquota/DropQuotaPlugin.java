@@ -47,7 +47,7 @@ import net.runelite.client.util.Text;
 
 @PluginDescriptor(
 	name = "Drop Quota",
-	description = "Marks loot with a count like 312/500 until your bank is stocked",
+	description = "Set stock targets and mark the drops you still need, with a count like 312/500",
 	tags = {"ironman", "loot", "stock", "bank", "supplies", "herbs", "ground items", "target"}
 )
 public class DropQuotaPlugin extends Plugin implements TargetActions
@@ -147,7 +147,10 @@ public class DropQuotaPlugin extends Plugin implements TargetActions
 			switchAccount(null);
 			groundItems.clear();
 			itemSearch.forgetNames();
-			// One step later, in case a box is about to open
+			// The box can be closed while the plugin is off, and it would never hear about it
+			depositBoxOpen = false;
+			depositBoxClosed = false;
+			// Queued separately, so that a box which is already waiting to open is closed too
 			clientThread.invokeLater(this::closeInput);
 		});
 	}
