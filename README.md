@@ -2,7 +2,7 @@
 
 A RuneLite plugin that marks loot you are running low on, and goes quiet once you have enough.
 
-Set a target for an item, such as 500 dwarf weed. While you own fewer than that, drops are outlined with a count like `312/500`. When you reach the target the marker disappears, and it comes back by itself if you use some up. It is made with ironmen in mind, but works on any account.
+Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are outlined with a count like `312/500`, and so is the item in your bank. When you reach the target the marker disappears, and it comes back by itself if you use some up. It is made with ironmen in mind, but works on any account.
 
 ## How to use it
 
@@ -16,9 +16,10 @@ In the side panel you can change a target by clicking its number, pause it with 
 
 - Your bank, as of the last time you opened it
 - Your inventory, including noted items
-- Grimy and clean herbs together
-- Your herb sack. Use **Check** on it once so the plugin knows what is inside
+- Your herb sack, as grimy herbs. Use **Check** on it once so the plugin knows what is inside
 - Items put in a deposit box since you last opened your bank
+
+Grimy and clean herbs are separate items, each with its own target. Monsters drop grimy ones, so set a target for the grimy herb to have those drops marked.
 
 Other storage, such as the looting bag, gem bag, seed vault and group storage, is not counted. Items gained or used on mobile are counted the next time you open your bank in RuneLite.
 
@@ -27,6 +28,7 @@ Other storage, such as the looting bag, gem bag, seed vault and group storage, i
 - **Marker colour:** the colour of the outline and count
 - **Show count on loot:** the count under the tile
 - **Show count on Take:** the count in the right-click menu
+- **Mark items in bank:** the outline and count on bank items below their target
 
 ## Privacy
 

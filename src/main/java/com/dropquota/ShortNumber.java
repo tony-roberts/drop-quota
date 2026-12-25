@@ -1,6 +1,6 @@
 package com.dropquota;
 
-/** Shortens big numbers so they fit on the loot: 567,964 becomes 567K. */
+/** Shortens big numbers so they fit on the screen: 567,964 becomes 567K. */
 final class ShortNumber
 {
 	private static final long THOUSAND = 1_000;
@@ -27,6 +27,12 @@ final class ShortNumber
 			return shorten(number, MILLION, "M");
 		}
 		return shorten(number, BILLION, "B");
+	}
+
+	/** Starts shortening at 1,000, for the narrow space under a bank item. */
+	static String compact(long number)
+	{
+		return number >= THOUSAND && number < 10 * THOUSAND ? shorten(number, THOUSAND, "K") : format(number);
 	}
 
 	private static String shorten(long number, long unit, String suffix)
