@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -24,16 +25,17 @@ class StockTracker
 	private Map<Integer, Integer> lastBank;
 
 	/**
-	 * Adds up item stacks. The canonical function turns noted and placeholder
-	 * ids into the normal item id, so noted and unnoted stacks are combined.
+	 * Adds up item stacks. The canonical function turns noted ids into the
+	 * normal item id, so noted and unnoted stacks are combined. Placeholders are
+	 * left out, because the game can list one with a quantity of 1.
 	 */
-	static Map<Integer, Integer> tally(int[] itemIds, int[] quantities, IntUnaryOperator canonical)
+	static Map<Integer, Integer> tally(int[] itemIds, int[] quantities, IntUnaryOperator canonical, IntPredicate isPlaceholder)
 	{
 		Map<Integer, Integer> counts = new HashMap<>();
 		for (int i = 0; i < itemIds.length; i++)
 		{
-			// Empty slots have id -1, and bank placeholders have quantity 0
-			if (itemIds[i] < 0 || quantities[i] <= 0)
+			// Empty slots have id -1
+			if (itemIds[i] < 0 || quantities[i] <= 0 || isPlaceholder.test(itemIds[i]))
 			{
 				continue;
 			}

@@ -7,6 +7,9 @@ final class AmountParser
 {
 	private static final BigDecimal MAX = BigDecimal.valueOf(Integer.MAX_VALUE);
 
+	/** Shown while the player types an amount. */
+	static final String HELP = String.format("From 1 to %,d. 10k and 1.5m work too.", Integer.MAX_VALUE);
+
 	private AmountParser()
 	{
 	}
@@ -16,8 +19,42 @@ final class AmountParser
 		return "0123456789.,kKmM".indexOf(character) >= 0;
 	}
 
-	/** The amount, or 0 if the text is not a whole number from 1 to 2,147,483,647. */
+	/** The amount, or 0 if there is a problem with the text. */
 	static int parse(String text)
+	{
+		return problem(text) == null ? read(text).intValueExact() : 0;
+	}
+
+	/** What is wrong with the text, in words for the player, or null if it can be used. */
+	static String problem(String text)
+	{
+		if (text.trim().isEmpty())
+		{
+			return "Type a number";
+		}
+
+		BigDecimal amount = read(text);
+		if (amount == null)
+		{
+			return "Use a number like 500 or 10k";
+		}
+		if (amount.compareTo(BigDecimal.ONE) < 0)
+		{
+			return "The minimum is 1";
+		}
+		if (amount.compareTo(MAX) > 0)
+		{
+			return String.format("The maximum is %,d", Integer.MAX_VALUE);
+		}
+		if (amount.stripTrailingZeros().scale() > 0)
+		{
+			return "Use a whole number";
+		}
+		return null;
+	}
+
+	/** The number in the text, however big or small, or null if it is not one. */
+	private static BigDecimal read(String text)
 	{
 		String number = text.trim().toLowerCase().replace(",", "");
 		BigDecimal unit = BigDecimal.ONE;
@@ -33,18 +70,7 @@ final class AmountParser
 		{
 			number = number.substring(0, number.length() - 1);
 		}
-
-		// Limits the length and refuses forms such as 1e9
-		if (!number.matches("\\d{1,10}(\\.\\d{1,6})?"))
-		{
-			return 0;
-		}
-
-		BigDecimal amount = new BigDecimal(number).multiply(unit);
-		if (amount.signum() <= 0 || amount.compareTo(MAX) > 0 || amount.stripTrailingZeros().scale() > 0)
-		{
-			return 0;
-		}
-		return amount.intValueExact();
+		// Refuses forms such as 1e9
+		return number.matches("-?\\d+(\\.\\d+)?") ? new BigDecimal(number).multiply(unit) : null;
 	}
 }
