@@ -6,6 +6,8 @@ A RuneLite plugin that marks loot you are running low on, and goes quiet once yo
 
 Set a target for an item, such as 500 grimy dwarf weed. While you own fewer than that, drops are marked with an outlined tile and a count like `312/500`, and the item is outlined in your bank and group storage too. When you reach the target the marker disappears, and it comes back by itself if you use some up.
 
+It only shows you information. It never picks up, hides or clicks anything for you.
+
 It is made with ironmen in mind, but works on any account.
 
 ## How to use it
@@ -65,4 +67,4 @@ Counts only change while the plugin is running. Anything you do on mobile, in an
 
 ## Privacy
 
-The plugin makes no network requests of its own. It never picks up, hides or clicks anything for you. Your targets and last known counts are saved in your RuneLite settings.
+The plugin makes no network requests of its own. Your targets and last known counts are saved in your RuneLite settings.
