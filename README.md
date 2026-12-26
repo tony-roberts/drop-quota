@@ -66,12 +66,3 @@ Counts only change while the plugin is running. Anything you do on mobile, in an
 ## Privacy
 
 The plugin makes no network requests of its own. It never picks up, hides or clicks anything for you. Your targets and last known counts are saved in your RuneLite settings.
-
-## Building from source
-
-You only need this to work on the plugin. You need Java 11.
-
-- `./gradlew run` starts RuneLite in developer mode with the plugin loaded
-- `./gradlew test` runs the unit tests
-
-On Windows, use `gradlew.bat` instead of `./gradlew`. To log in with a Jagex account, follow RuneLite's [Using Jagex Accounts](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts) guide first.
