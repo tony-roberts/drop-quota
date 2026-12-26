@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
-import java.awt.KeyboardFocusManager;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
@@ -176,8 +175,8 @@ class TargetRow extends JPanel
 
 	private void stopEditing()
 	{
-		// Moving the focus on would put it on the X button, where Space clears the target
-		KeyboardFocusManager.getCurrentKeyboardFocusManager().clearGlobalFocusOwner();
+		// The list takes the focus, because on the X button Space would clear the target
+		getParent().requestFocusInWindow();
 	}
 
 	private void showTarget()
